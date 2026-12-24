@@ -5,7 +5,8 @@ import { OperatorContract } from '../src/operator-contract.mjs';
 
 const fixtures = JSON.parse(readFileSync(new URL('../market/fixtures.json', import.meta.url), 'utf8'));
 const store = new SqliteStore(':memory:');
-const operator = new OperatorContract({ store, adapterMode: 'local-sandbox' });
+let seq = 0;
+const operator = new OperatorContract({ store, adapterMode: 'local-sandbox', idGenerator: () => `sim-${++seq}` });
 
 const runId = 'run-four-week-sim';
 operator.startSession({

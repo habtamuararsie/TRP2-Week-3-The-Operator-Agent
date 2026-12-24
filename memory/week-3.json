@@ -7,21 +7,21 @@
       "event_id": "w3-ev-1",
       "status": "handled",
       "ack": {
-        "approval_id": "appr-baf92df2-0ff3-4d06-b062-d7b2a1e08e05",
-        "action_id": "act-5d758a83-30ca-48ed-bf58-f159cc2d69ff",
+        "approval_id": "appr-sim-13",
+        "action_id": "act-sim-12",
         "specialist": "pilot_delivery"
       },
-      "summary": "Approval appr-baf92df2-0ff3-4d06-b062-d7b2a1e08e05 requested for deploy_pilot."
+      "summary": "Approval appr-sim-13 requested for deploy_pilot."
     },
     {
       "event_id": "w3-ev-1-approve",
       "status": "handled",
       "ack": {
-        "approval_id": "appr-baf92df2-0ff3-4d06-b062-d7b2a1e08e05",
-        "action_id": "act-5d758a83-30ca-48ed-bf58-f159cc2d69ff",
+        "approval_id": "appr-sim-13",
+        "action_id": "act-sim-12",
         "action_status": "completed"
       },
-      "summary": "Approval appr-baf92df2-0ff3-4d06-b062-d7b2a1e08e05 approved; executed deploy_pilot."
+      "summary": "Approval appr-sim-13 approved; executed deploy_pilot."
     }
   ],
   "goal_status": "active"

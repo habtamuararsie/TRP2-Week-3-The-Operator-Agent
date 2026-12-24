@@ -10,10 +10,10 @@ const CONTRACT = Object.freeze({
 });
 
 export class OperatorContract {
-  constructor({ store, adapterMode = process.env.OPERATOR_ADAPTER_MODE ?? 'unconfigured', adapter = createAdapter(adapterMode) }) {
+  constructor({ store, adapterMode = process.env.OPERATOR_ADAPTER_MODE ?? 'unconfigured', adapter = createAdapter(adapterMode), idGenerator }) {
     this.store = store;
     this.adapter = adapter;
-    this.runtime = new OperatorRuntime({ store, adapter });
+    this.runtime = new OperatorRuntime({ store, adapter, idGenerator });
   }
 
   describe() { return structuredClone(CONTRACT); }

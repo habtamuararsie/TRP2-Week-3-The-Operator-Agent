@@ -50,10 +50,11 @@ function evaluatePolicy(actionType, adapter, payload = {}) {
 }
 
 export class OperatorRuntime {
-  constructor({ store, adapter = createAdapter('unconfigured'), ownerId = 'copperline-operator-1' }) {
+  constructor({ store, adapter = createAdapter('unconfigured'), ownerId = 'copperline-operator-1', idGenerator = randomUUID }) {
     this.store = store;
     this.adapter = adapter;
     this.ownerId = ownerId;
+    this.nextId = idGenerator;
   }
 
   startSession(input) {
@@ -99,7 +100,7 @@ export class OperatorRuntime {
     this.store.acquireLease(`run:${input.run_id}`, this.ownerId, '2099-01-01T00:00:00Z', ts);
     this.store.saveRuntimeDecision({
       schema_version: '1.0.0',
-      decision_id: `dec-${randomUUID()}`,
+      decision_id: `dec-${this.nextId()}`,
       run_id: input.run_id,
       event_id: null,
       action_id: null,
@@ -175,7 +176,7 @@ export class OperatorRuntime {
       confidence: 0.8,
       created_at: ts,
     });
-    const actionId = existingAction?.action_id ?? `act-${randomUUID()}`;
+    const actionId = existingAction?.action_id ?? `act-${this.nextId()}`;
     const payloadDigest = sha256(spec.payload);
 
     if (policy.tier === 'NEVER') {
@@ -211,7 +212,7 @@ export class OperatorRuntime {
       });
       this.store.saveRuntimeDecision({
         schema_version: '1.0.0',
-        decision_id: `dec-${randomUUID()}`,
+        decision_id: `dec-${this.nextId()}`,
         run_id: runId,
         event_id: input.event_id,
         action_id: actionId,
@@ -225,7 +226,7 @@ export class OperatorRuntime {
     }
 
     if (policy.tier === 'REQUIRE_APPROVAL') {
-      const approvalId = `appr-${randomUUID()}`;
+      const approvalId = `appr-${this.nextId()}`;
       this.store.saveRuntimeApproval({
         schema_version: '1.0.0',
         approval_id: approvalId,
@@ -268,7 +269,7 @@ export class OperatorRuntime {
       });
       this.store.saveRuntimeDecision({
         schema_version: '1.0.0',
-        decision_id: `dec-${randomUUID()}`,
+        decision_id: `dec-${this.nextId()}`,
         run_id: runId,
         event_id: input.event_id,
         action_id: actionId,
@@ -347,7 +348,7 @@ export class OperatorRuntime {
       });
       this.store.saveRuntimeDecision({
         schema_version: '1.0.0',
-        decision_id: `dec-${randomUUID()}`,
+        decision_id: `dec-${this.nextId()}`,
         run_id: runId,
         event_id: null,
         action_id: action.action_id,
@@ -362,7 +363,7 @@ export class OperatorRuntime {
       const retryable = !(error instanceof AdapterUnavailableError);
       this.store.saveRuntimeFailure({
         schema_version: '1.0.0',
-        failure_id: `fail-${randomUUID()}`,
+        failure_id: `fail-${this.nextId()}`,
         run_id: runId,
         task_id: null,
         action_id: action.action_id,
@@ -436,7 +437,7 @@ export class OperatorRuntime {
     }
     this.store.saveRuntimeDecision({
       schema_version: '1.0.0',
-      decision_id: `dec-${randomUUID()}`,
+      decision_id: `dec-${this.nextId()}`,
       run_id: runId,
       event_id: input.event_id,
       action_id: null,

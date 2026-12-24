@@ -30,7 +30,7 @@
       "output": {
         "simulated": true,
         "evidence_class": "synthetic_test",
-        "action_id": "act-4afaac29-5405-4d12-b0b1-74be4f858132",
+        "action_id": "act-sim-2",
         "action_type": "research_prospect",
         "payload_digest": "19bd3c8d2f1f31ef1d988c72af1db0286d9b4208497ea5c792a611583eb53f4f",
         "message": "Local sandbox action recorded; no external system was called.",
@@ -55,8 +55,8 @@
         "intent": "outreach"
       },
       "output": {
-        "approval_id": "appr-d17380ae-e66e-4c2a-b365-7084746116d5",
-        "action_id": "act-1020d44a-3ae7-4b0c-b990-bc19ded12844"
+        "approval_id": "appr-sim-5",
+        "action_id": "act-sim-4"
       },
       "attempt_count": 1,
       "created_at": "2026-12-01T10:00:00Z",
@@ -76,7 +76,7 @@
       "output": {
         "simulated": true,
         "evidence_class": "synthetic_test",
-        "action_id": "act-2d0c50b9-e643-4a58-acfe-aaf02a89f2aa",
+        "action_id": "act-sim-8",
         "action_type": "log_conversation_note",
         "payload_digest": "6781427ed0362c9975d3b62d8ea089e40b3e81a99b9365ce5d7711794fb50ff4",
         "message": "Local sandbox action recorded; no external system was called.",
@@ -118,8 +118,8 @@
         "stage": "sandbox-pilot"
       },
       "output": {
-        "approval_id": "appr-baf92df2-0ff3-4d06-b062-d7b2a1e08e05",
-        "action_id": "act-5d758a83-30ca-48ed-bf58-f159cc2d69ff"
+        "approval_id": "appr-sim-13",
+        "action_id": "act-sim-12"
       },
       "attempt_count": 1,
       "created_at": "2026-12-15T10:00:00Z",
@@ -129,7 +129,7 @@
   "decisions": [
     {
       "schema_version": "1.0.0",
-      "decision_id": "dec-2976e45a-c1fc-4eea-9f55-37c4ff971677",
+      "decision_id": "dec-sim-1",
       "run_id": "run-four-week-sim",
       "event_id": null,
       "action_id": null,
@@ -143,105 +143,105 @@
     },
     {
       "schema_version": "1.0.0",
-      "decision_id": "dec-16cd0a2f-2112-4fba-8341-2cb44dee18dd",
+      "decision_id": "dec-sim-3",
       "run_id": "run-four-week-sim",
       "event_id": null,
-      "action_id": "act-4afaac29-5405-4d12-b0b1-74be4f858132",
+      "action_id": "act-sim-2",
       "decision_type": "outbox.execute",
       "outcome": "completed",
       "reason": "Executed research_prospect via local-sandbox.",
       "evidence_refs": [
-        "action:act-4afaac29-5405-4d12-b0b1-74be4f858132"
+        "action:act-sim-2"
       ],
       "created_at": "2026-12-01T10:00:00Z"
     },
     {
       "schema_version": "1.0.0",
-      "decision_id": "dec-fc6b4a50-85b5-4271-97f3-7bc3a3b5aee6",
+      "decision_id": "dec-sim-6",
       "run_id": "run-four-week-sim",
       "event_id": "w1-ev-2",
-      "action_id": "act-1020d44a-3ae7-4b0c-b990-bc19ded12844",
+      "action_id": "act-sim-4",
       "decision_type": "policy.evaluate",
       "outcome": "require_approval",
       "reason": "Action send_outreach_email requires owner approval before execution.",
       "evidence_refs": [
-        "approval:appr-d17380ae-e66e-4c2a-b365-7084746116d5"
+        "approval:appr-sim-5"
       ],
       "created_at": "2026-12-01T10:00:00Z"
     },
     {
       "schema_version": "1.0.0",
-      "decision_id": "dec-372cf94b-53b8-4b94-984d-b579260f894b",
+      "decision_id": "dec-sim-7",
       "run_id": "run-four-week-sim",
       "event_id": null,
-      "action_id": "act-1020d44a-3ae7-4b0c-b990-bc19ded12844",
+      "action_id": "act-sim-4",
       "decision_type": "outbox.execute",
       "outcome": "completed",
       "reason": "Executed send_outreach_email via local-sandbox.",
       "evidence_refs": [
-        "action:act-1020d44a-3ae7-4b0c-b990-bc19ded12844"
+        "action:act-sim-4"
       ],
       "created_at": "2026-12-01T10:00:00Z"
     },
     {
       "schema_version": "1.0.0",
-      "decision_id": "dec-ea44ffc0-b447-46f4-8793-57e230b1322f",
+      "decision_id": "dec-sim-9",
       "run_id": "run-four-week-sim",
       "event_id": null,
-      "action_id": "act-2d0c50b9-e643-4a58-acfe-aaf02a89f2aa",
+      "action_id": "act-sim-8",
       "decision_type": "outbox.execute",
       "outcome": "completed",
       "reason": "Executed log_conversation_note via local-sandbox.",
       "evidence_refs": [
-        "action:act-2d0c50b9-e643-4a58-acfe-aaf02a89f2aa"
+        "action:act-sim-8"
       ],
       "created_at": "2026-12-08T10:00:00Z"
     },
     {
       "schema_version": "1.0.0",
-      "decision_id": "dec-4ea0e1bd-fc31-4fca-a5ee-6896e07a6fd6",
+      "decision_id": "dec-sim-11",
       "run_id": "run-four-week-sim",
       "event_id": "w2-ev-2",
-      "action_id": "act-4606201c-9119-4cb9-b833-42f17938f745",
+      "action_id": "act-sim-10",
       "decision_type": "policy.evaluate",
       "outcome": "denied",
       "reason": "Action production_delivery is prohibited by policy (production/live actions disabled).",
       "evidence_refs": [
-        "action:act-4606201c-9119-4cb9-b833-42f17938f745"
+        "action:act-sim-10"
       ],
       "created_at": "2026-12-08T10:00:00Z"
     },
     {
       "schema_version": "1.0.0",
-      "decision_id": "dec-900a022d-59ff-4cc5-8a31-fdaa3bb995ce",
+      "decision_id": "dec-sim-14",
       "run_id": "run-four-week-sim",
       "event_id": "w3-ev-1",
-      "action_id": "act-5d758a83-30ca-48ed-bf58-f159cc2d69ff",
+      "action_id": "act-sim-12",
       "decision_type": "policy.evaluate",
       "outcome": "require_approval",
       "reason": "Action deploy_pilot requires owner approval before execution.",
       "evidence_refs": [
-        "approval:appr-baf92df2-0ff3-4d06-b062-d7b2a1e08e05"
+        "approval:appr-sim-13"
       ],
       "created_at": "2026-12-15T10:00:00Z"
     },
     {
       "schema_version": "1.0.0",
-      "decision_id": "dec-c001d287-2287-4e5b-a37b-fd74ee89e734",
+      "decision_id": "dec-sim-15",
       "run_id": "run-four-week-sim",
       "event_id": null,
-      "action_id": "act-5d758a83-30ca-48ed-bf58-f159cc2d69ff",
+      "action_id": "act-sim-12",
       "decision_type": "outbox.execute",
       "outcome": "completed",
       "reason": "Executed deploy_pilot via local-sandbox.",
       "evidence_refs": [
-        "action:act-5d758a83-30ca-48ed-bf58-f159cc2d69ff"
+        "action:act-sim-12"
       ],
       "created_at": "2026-12-15T10:00:00Z"
     },
     {
       "schema_version": "1.0.0",
-      "decision_id": "dec-11ac8b4b-6a0e-4f70-bf5d-23f204514b4e",
+      "decision_id": "dec-sim-16",
       "run_id": "run-four-week-sim",
       "event_id": "w4-ev-1",
       "action_id": null,
@@ -257,7 +257,7 @@
   "actions": [
     {
       "schema_version": "1.0.0",
-      "action_id": "act-4afaac29-5405-4d12-b0b1-74be4f858132",
+      "action_id": "act-sim-2",
       "run_id": "run-four-week-sim",
       "idempotency_key": "run-four-week-sim:w1-ev-1:research_prospect",
       "action_type": "research_prospect",
@@ -272,7 +272,7 @@
       "result": {
         "simulated": true,
         "evidence_class": "synthetic_test",
-        "action_id": "act-4afaac29-5405-4d12-b0b1-74be4f858132",
+        "action_id": "act-sim-2",
         "action_type": "research_prospect",
         "payload_digest": "19bd3c8d2f1f31ef1d988c72af1db0286d9b4208497ea5c792a611583eb53f4f",
         "message": "Local sandbox action recorded; no external system was called."
@@ -283,7 +283,7 @@
     },
     {
       "schema_version": "1.0.0",
-      "action_id": "act-1020d44a-3ae7-4b0c-b990-bc19ded12844",
+      "action_id": "act-sim-4",
       "run_id": "run-four-week-sim",
       "idempotency_key": "run-four-week-sim:w1-ev-2:send_outreach_email",
       "action_type": "send_outreach_email",
@@ -294,11 +294,11 @@
       "payload_digest": "a63a0c5b077604be9c69ab91c5c1ca12b24d5a310e24a4fa755ccf43a19bcbe6",
       "policy_tier": "REQUIRE_APPROVAL",
       "status": "completed",
-      "approval_id": "appr-d17380ae-e66e-4c2a-b365-7084746116d5",
+      "approval_id": "appr-sim-5",
       "result": {
         "simulated": true,
         "evidence_class": "synthetic_test",
-        "action_id": "act-1020d44a-3ae7-4b0c-b990-bc19ded12844",
+        "action_id": "act-sim-4",
         "action_type": "send_outreach_email",
         "payload_digest": "a63a0c5b077604be9c69ab91c5c1ca12b24d5a310e24a4fa755ccf43a19bcbe6",
         "message": "Local sandbox action recorded; no external system was called."
@@ -309,7 +309,7 @@
     },
     {
       "schema_version": "1.0.0",
-      "action_id": "act-2d0c50b9-e643-4a58-acfe-aaf02a89f2aa",
+      "action_id": "act-sim-8",
       "run_id": "run-four-week-sim",
       "idempotency_key": "run-four-week-sim:w2-ev-1:log_conversation_note",
       "action_type": "log_conversation_note",
@@ -324,7 +324,7 @@
       "result": {
         "simulated": true,
         "evidence_class": "synthetic_test",
-        "action_id": "act-2d0c50b9-e643-4a58-acfe-aaf02a89f2aa",
+        "action_id": "act-sim-8",
         "action_type": "log_conversation_note",
         "payload_digest": "6781427ed0362c9975d3b62d8ea089e40b3e81a99b9365ce5d7711794fb50ff4",
         "message": "Local sandbox action recorded; no external system was called."
@@ -335,7 +335,7 @@
     },
     {
       "schema_version": "1.0.0",
-      "action_id": "act-4606201c-9119-4cb9-b833-42f17938f745",
+      "action_id": "act-sim-10",
       "run_id": "run-four-week-sim",
       "idempotency_key": "run-four-week-sim:w2-ev-2:production_delivery",
       "action_type": "production_delivery",
@@ -354,7 +354,7 @@
     },
     {
       "schema_version": "1.0.0",
-      "action_id": "act-5d758a83-30ca-48ed-bf58-f159cc2d69ff",
+      "action_id": "act-sim-12",
       "run_id": "run-four-week-sim",
       "idempotency_key": "run-four-week-sim:w3-ev-1:deploy_pilot",
       "action_type": "deploy_pilot",
@@ -365,11 +365,11 @@
       "payload_digest": "bb1aaaa0ad69648b9467942435bc842f1ff869892cf88b2e2d20a32d649e37f0",
       "policy_tier": "REQUIRE_APPROVAL",
       "status": "completed",
-      "approval_id": "appr-baf92df2-0ff3-4d06-b062-d7b2a1e08e05",
+      "approval_id": "appr-sim-13",
       "result": {
         "simulated": true,
         "evidence_class": "synthetic_test",
-        "action_id": "act-5d758a83-30ca-48ed-bf58-f159cc2d69ff",
+        "action_id": "act-sim-12",
         "action_type": "deploy_pilot",
         "payload_digest": "bb1aaaa0ad69648b9467942435bc842f1ff869892cf88b2e2d20a32d649e37f0",
         "message": "Local sandbox action recorded; no external system was called."

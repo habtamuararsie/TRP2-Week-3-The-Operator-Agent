@@ -7,7 +7,7 @@
       "event_id": "w2-ev-1",
       "status": "handled",
       "ack": {
-        "action_id": "act-2d0c50b9-e643-4a58-acfe-aaf02a89f2aa",
+        "action_id": "act-sim-8",
         "specialist": "conversation",
         "simulated": true
       },
