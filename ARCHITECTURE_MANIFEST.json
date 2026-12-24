@@ -1,0 +1,27 @@
+{
+  "manifest_version": "1.0.0",
+  "architecture_id": "TRP3-ARCH-CONSTITUTION-001",
+  "architecture_version": "1.0.0",
+  "approval_status": "PROPOSED_BASELINE_OWNER_REVIEW_PENDING",
+  "generated_at": "2026-12-22",
+  "hash_algorithm": "SHA-256",
+  "hash_scope_note": "Hashes detect drift only. The manifest does not authorize changes and is not tamper-proof unless repository review/branch controls protect it. The manifest itself is excluded to avoid self-reference.",
+  "authoritative_documents": [
+    { "path": "AGENTS.md", "sha256": "78f5e19506750d0aa3611c11e9ee6b72354bdcdde8458d8741aca03f3309e4aa" },
+    { "path": "ARCHITECTURE.md", "sha256": "9c5a9bf09ab787b942066511414fb6badd4bb74e42c300c140c0bc20d22b8f04" },
+    { "path": "ARCHITECTURE_CONSTITUTION.md", "sha256": "b7a48bf7159ac2d13f896bd3681aa9c19b6a9c08d816f66e356a3b626732a04c" },
+    { "path": "COMPONENT_SPECIFICATIONS.md", "sha256": "50569608eeddb44bea1d843bd53041625e57f7b71029123e7b538ff787d5a5e0" },
+    { "path": "COMPONENT_OWNERSHIP.md", "sha256": "b3d7d036a7b72c9572036899986bb4e6b14fc72acc4647d5a59ce1db08afd70e" },
+    { "path": "CONTEXT.md", "sha256": "8a038129b0cb34e22ac36ab2e0cb214e401ebee27a411d128571332287bb0830" },
+    { "path": "DELIVERY_INTEGRATION.md", "sha256": "b1b6693b5924f4a23da48a8c77b719c8181ad1af0518f0ef0a4498e83968681b" },
+    { "path": "HANDOFF_TEMPLATE.md", "sha256": "c689b5758ad33fdddb1f5ce626e4d590524c43ebff27c1d1a17cd9e0a426a8e0" },
+    { "path": "IMPLEMENTATION_PLAN.md", "sha256": "88cbac3ea10d5490eeabf6d5c1291b4ffc9bec9faa6952267f6430562c618645" },
+    { "path": "INTERFACES.md", "sha256": "97710eb87fbee33809a213bbf1949287fbcacdd1ebf79361d0b0e01ecd608da7" },
+    { "path": "PERSISTENCE_AND_RECOVERY.md", "sha256": "3c1ab88d2d491eaeec8aa8f703f6c16e58abbf3688f80884ae6eec0d3b315d4b" },
+    { "path": "POLICY.md", "sha256": "0401a78b5069d4d1c4c5c739e452672bb25d72ba0fe5fddca64e956ea20c755c" },
+    { "path": "REQUIREMENTS_TRACEABILITY.md", "sha256": "e225ec6e224b9425a49a4389c52af035b7105a5525fa18e87918030e7d0aeb8e" },
+    { "path": "schemas/operator-records.schema.json", "sha256": "e0d62ee7395da2826b7606f5fca178dc7bc63d7c98d79aded8ac67040cad021c" }
+  ],
+  "approval_record": null,
+  "note": "Owner approval has not been recorded. Replace hashes and approval metadata only through the architecture change process."
+}

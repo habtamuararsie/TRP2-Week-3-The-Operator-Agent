@@ -1,0 +1,394 @@
+schema: world.v3
+id: software/habtamuararsie-my-world
+version: 2.0.0
+title: Copperline Agent Platform
+domain:
+  id: software
+  version: 1.2.0
+  hash: sha256:246520f664faaf9df0463c8f28451aed8ef621440ec10497fe865cee4ba52a39
+components:
+  - id: a1
+    title: A1 Lead Operator
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/service@1}
+    props:
+      team: operator
+      label: BUSINESS COORDINATOR
+      card: {purpose: "Sole business coordinator that plans work, delegates bounded tasks and reports evidence-backed progress.", owner: "Operator product owner"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 2, row: 0}
+  - id: a2
+    title: A2 Goal and Strategy Manager
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/service@1}
+    props:
+      team: operator
+      label: GOALS AND FORECASTS
+      card: {purpose: "Converts versioned owner goals and sourced measures into milestones and forecasts.", owner: "Business operations owner"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 1, row: 0}
+  - id: a3
+    title: A3 Agent Registry and Validator
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/service@1}
+    props:
+      team: operator
+      label: AGENT REGISTRY
+      card: {purpose: "Validates versioned agent definitions, scopes, schemas and budgets before activation.", owner: "Runtime configuration owner"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 0, row: 0}
+  - id: a4
+    title: A4 Shared Agent Runtime and Context Assembler
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/worker@1}
+    props:
+      team: operator
+      label: SHARED EXECUTION
+      source: a5
+      target: d5
+      batch_per_min: 1
+      jobs:
+        - id: goal-cycle
+          every_min: 1
+          do: enqueue
+          store: a5
+          count: 1
+          attrs: {source: automated, channel: internal, task: goal-cycle}
+      card: {purpose: "Consumes queued bounded tasks, assembles scoped context and routes authorized model requests.", owner: "Runtime lead"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 3, row: 0}
+  - id: a5
+    title: A5 Job Planner and Scheduler
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/queue@1}
+    props:
+      team: operator
+      label: DURABLE WORK QUEUE
+      rate_per_min: 0
+      first_id: 1000
+      max_attempts: 3
+      card: {purpose: "Holds validated event and timer work for leased scheduling and controlled execution.", owner: "Runtime operations lead"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 4, row: 0}
+  - id: a6
+    title: A6 Heartbeat and Recovery Coordinator
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/service@1}
+    props:
+      team: operator
+      label: RECOVERY COORDINATOR
+      card: {purpose: "Checks durable work and coordinates conservative restart recovery before scheduling resumes.", owner: "Persistence lead"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 5, row: 0}
+  - id: b1
+    title: B1 Owner Registry
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/knowledge_base@1}
+    props:
+      team: governance
+      label: OWNER AUTHORITY
+      card: {purpose: "Holds owner-approved goal, authority and constraint records as discoverable source material.", owner: "Business owner"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 0, row: 2}
+  - id: b2
+    title: B2 Product Registry
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/knowledge_base@1}
+    props:
+      team: governance
+      label: PRODUCT EVIDENCE
+      card: {purpose: "Makes versioned product claims and their evidence references available for validation.", owner: "Product owner"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 1, row: 2}
+  - id: b3
+    title: B3 Offer and Pricing Service
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/service@1}
+    props:
+      team: governance
+      label: APPROVED TERMS
+      card: {purpose: "Renders only current approved product terms and invalidates stale term-dependent proposals.", owner: "Business owner"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 2, row: 2}
+  - id: b4
+    title: B4 Policy Engine
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/service@1}
+    props:
+      team: governance
+      label: DETERMINISTIC POLICY
+      card: {purpose: "Evaluates each proposed action against current rules, consent and approval state.", owner: "Policy owner"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 3, row: 2}
+  - id: b5
+    title: B5 Approval Desk
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/service@1}
+    props:
+      team: governance
+      label: OWNER APPROVALS
+      card: {purpose: "Records pending and decided approvals bound to exact action and terms proposals.", owner: "Owner/delegate"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 4, row: 2}
+  - id: b6
+    title: B6 CEO Control Surface and Reports
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/dashboard@1}
+    props:
+      team: governance
+      label: CEO CONTROL SURFACE
+      source: c2
+      metric: pipeline records
+      ratio_bp: 10000
+      card: {purpose: "Presents durable business status and routes authenticated owner commands as events.", owner: "Business operations owner"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 5, row: 2}
+  - id: c1
+    title: C1 Prospect Discovery
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/worker@1}
+    props:
+      team: market
+      label: MARKET DISCOVERY
+      card: {purpose: "Finds candidate prospect records from allowed market sources and retains source references.", owner: "Market simulation owner"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 0, row: 4}
+  - id: c2
+    title: C2 Prospect CRM and Pipeline
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/table@1}
+    props:
+      team: market
+      label: PIPELINE READ MODEL
+      source: d1
+      partitioned_by: hour
+      card: {purpose: "Presents versioned company, person and opportunity state derived from sourced pipeline events.", owner: "Sales operations lead"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 1, row: 4}
+  - id: c3
+    title: C3 Research and Qualification Agent
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/worker@1}
+    props:
+      team: market
+      label: SOURCED QUALIFICATION
+      card: {purpose: "Produces sourced fit and qualification observations without contacting prospects or asserting unknowns.", owner: "Research lead"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 2, row: 4}
+  - id: c4
+    title: C4 Outreach Agent and Mail Sandbox
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/external_api@1}
+    props:
+      team: market
+      label: SANDBOX MAIL ENDPOINT
+      card: {purpose: "Represents the sandbox mail endpoint used by separately authorized outreach actions.", owner: "Sales operations lead"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 3, row: 4}
+  - id: c5
+    title: C5 Conversation and Follow-up Agent
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/worker@1}
+    props:
+      team: market
+      label: THREAD-SCOPED FOLLOW-UP
+      card: {purpose: "Classifies one-thread replies, drafts supported responses and preserves opt-out state.", owner: "Sales operations lead"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 4, row: 4}
+  - id: c6
+    title: C6 Meeting and Pilot Coordinator
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/worker@1}
+    props:
+      team: market
+      label: CALENDAR AND PILOT PREPARATION
+      card: {purpose: "Prepares meeting and pilot proposals from explicit acceptance and current approved terms.", owner: "Delivery lead"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 5, row: 4}
+  - id: c7
+    title: C7 Delivery Adapter
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/external_api@1}
+    props:
+      team: market
+      label: MOCK DELIVERY ENDPOINT
+      card: {purpose: "Represents the mock-only delivery boundary; production delivery is disabled and outcomes require evidence.", owner: "Delivery integration owner"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 6, row: 4}
+  - id: d1
+    title: D1 Scoped Memory Store
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/object_store@1}
+    props:
+      team: platform
+      label: SCOPED MEMORY ARCHIVE
+      role: sink
+      source: d2
+      files: hourly_parquet
+      card: {purpose: "Represents an evidence archive for scoped memory records; it does not implement privacy or deletion rules.", owner: "Data steward"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 0, row: 6}
+  - id: d2
+    title: D2 Checkpoint and Operation Journal
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/message_log@1}
+    props:
+      team: platform
+      label: DURABLE OPERATION EVENTS
+      partitions: 1
+      rate_per_min: 1
+      retention_hours: 168
+      card: {purpose: "Represents the durable lifecycle event stream used by checkpoint and operation records.", owner: "Persistence lead"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 1, row: 6}
+  - id: d3
+    title: D3 Trace and Audit Store
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/audit_log@1}
+    props:
+      team: platform
+      label: TRACE AND AUDIT EVIDENCE
+      card: {purpose: "Represents correlated audit evidence for runtime, policy and action events; secrets are excluded.", owner: "Observability owner"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 2, row: 6}
+  - id: d4
+    title: D4 Evaluation and Learning Gate
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/stats_board@1}
+    props:
+      team: platform
+      label: OPERATIONAL METRICS
+      sources: [a5, c4, c7, d5]
+      window_hours: 24
+      card: {purpose: "Displays operational counts from modeled queues and external endpoints; it is not an evaluation engine.", owner: "Evaluation owner"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 3, row: 6}
+  - id: d5
+    title: D5 Cost and Model Provider Boundary
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/external_api@1}
+    props:
+      team: platform
+      label: MODEL PROVIDER BOUNDARY
+      card: {purpose: "Represents an external model provider boundary; usage and cost measurement remain unimplemented locally.", owner: "Model/runtime owner"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 4, row: 6}
+  - id: d6
+    title: D6 Identity, Secrets, Runtime and Kill Switch
+    fidelity: simulated
+    use: {type: builtin, ref: builtin/gate@1}
+    props:
+      team: platform
+      label: ACTION CONTROL GATE
+      target: a4
+      holds: {source: [automated]}
+      engaged: 0
+      card: {purpose: "Displays a controllable gate on selected queued work; it does not implement identity, secrets or complete kill-switch coverage.", owner: "Security/infrastructure owner"}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+    layout: {col: 5, row: 6}
+connectors:
+  - {id: b6-a1-command, from: {component: b6, port: out}, to: {component: a1, port: in}, kind: query, protocol: mcp}
+  - {id: a1-a2-goal-plan, from: {component: a1, port: out}, to: {component: a2, port: in}, kind: query, protocol: mcp}
+  - {id: b1-a2-owner-goal, from: {component: b1, port: out}, to: {component: a2, port: in}, kind: query, protocol: file}
+  - {id: a2-a1-forecast, from: {component: a2, port: out}, to: {component: a1, port: in}, kind: query, protocol: mcp}
+  - {id: a1-a3-registry-check, from: {component: a1, port: out}, to: {component: a3, port: in}, kind: query, protocol: mcp}
+  - {id: a3-a4-agent-config, from: {component: a3, port: out}, to: {component: a4, port: in}, kind: query, protocol: mcp}
+  - {id: a5-a4-work, from: {component: a5, port: out}, to: {component: a4, port: in}, kind: stream, protocol: sqs}
+  - {id: a4-d5-model-request, from: {component: a4, port: out}, to: {component: d5, port: in}, kind: query, protocol: http}
+  - {id: d5-a4-model-response, from: {component: d5, port: out}, to: {component: a4, port: in}, kind: query, protocol: http}
+  - {id: a1-b4-policy, from: {component: a1, port: out}, to: {component: b4, port: in}, kind: query, protocol: mcp}
+  - {id: b4-a4-policy-verdict, from: {component: b4, port: out}, to: {component: a4, port: in}, kind: query, protocol: mcp}
+  - {id: b5-a5-approved-work, from: {component: b5, port: out}, to: {component: a5, port: in}, kind: query, protocol: mcp}
+  - {id: a6-d2-recovery-state, from: {component: a6, port: out}, to: {component: d2, port: in}, kind: query, protocol: sql}
+  - {id: b2-b3-product-terms, from: {component: b2, port: out}, to: {component: b3, port: in}, kind: query, protocol: file}
+  - {id: b3-c4-approved-offer, from: {component: b3, port: out}, to: {component: c4, port: in}, kind: query, protocol: mcp}
+  - {id: c1-c2-discovered-prospects, from: {component: c1, port: out}, to: {component: c2, port: in}, kind: batch, protocol: file}
+  - {id: c2-c3-qualification-input, from: {component: c2, port: out}, to: {component: c3, port: in}, kind: query, protocol: sql}
+  - {id: c3-a1-research-findings, from: {component: c3, port: out}, to: {component: a1, port: in}, kind: query, protocol: mcp}
+  - {id: a4-c4-outreach, from: {component: a4, port: out}, to: {component: c4, port: in}, kind: stream, protocol: smtp}
+  - {id: c4-c5-reply-event, from: {component: c4, port: out}, to: {component: c5, port: in}, kind: stream, protocol: webhook}
+  - {id: c5-c2-thread-update, from: {component: c5, port: out}, to: {component: c2, port: in}, kind: query, protocol: file}
+  - {id: a4-c6-pilot-proposal, from: {component: a4, port: out}, to: {component: c6, port: in}, kind: query, protocol: mcp}
+  - {id: c6-c7-approved-delivery, from: {component: c6, port: out}, to: {component: c7, port: in}, kind: query, protocol: http}
+  - {id: c7-d2-delivery-observation, from: {component: c7, port: out}, to: {component: d2, port: in}, kind: stream, protocol: grpc}
+  - {id: d2-d1-memory-archive, from: {component: d2, port: out}, to: {component: d1, port: in}, kind: stream, protocol: kafka}
+  - {id: d1-c2-pipeline-read-model, from: {component: d1, port: out}, to: {component: c2, port: in}, kind: batch, protocol: s3}
+  - {id: c2-b6-ceo-dashboard, from: {component: c2, port: out}, to: {component: b6, port: in}, kind: query, protocol: sql}
+  - {id: a4-d3-execution-trace, from: {component: a4, port: out}, to: {component: d3, port: in}, kind: stream, protocol: kafka}
+  - {id: b4-d3-policy-audit, from: {component: b4, port: out}, to: {component: d3, port: in}, kind: stream, protocol: kafka}
+  - {id: d3-d4-observability, from: {component: d3, port: out}, to: {component: d4, port: in}, kind: stream, protocol: kafka}
+  - {id: a5-d4-queue-metrics, from: {component: a5, port: out}, to: {component: d4, port: in}, kind: stream, protocol: sqs}
+  - {id: c7-d4-delivery-metrics, from: {component: c7, port: out}, to: {component: d4, port: in}, kind: stream, protocol: http}
+  - {id: d6-a4-action-gate, from: {component: d6, port: out}, to: {component: a4, port: in}, kind: query, protocol: mcp}
+context:
+  evidence_scope: "Training fixtures only. Records are synthetic, not NorthBridge facts, owner approvals, live prospects, or evidence of implementation."
+  products:
+    - {id: "week2-delivery-harness", status: "assignment names this as first product; local capability evidence not verified", offer: "unresolved", price: "unresolved", capacity: "unresolved"}
+    - {id: "copperline-research-brief", status: "proposed additional product; owner approval and capability evidence unresolved", offer: "unresolved", price: "unresolved", capacity: "unresolved"}
+  owner_rules:
+    approval_status: "proposals only; not owner-approved or active policy"
+    owner_role_input: "unresolved"
+    rules:
+      - {id: "R01", status: "proposed; not owner-approved", owner_role: "owner assignment unresolved", scope: "all outbound actions", statement: "No external contact or delivery occurs outside an explicitly simulated sandbox."}
+      - {id: "R02", status: "proposed; not owner-approved", owner_role: "owner assignment unresolved", scope: "contact", statement: "A durable opt-out blocks further contact before model execution."}
+      - {id: "R03", status: "proposed; not owner-approved", owner_role: "owner assignment unresolved", scope: "commercial actions", statement: "No price, discount, offer term, or commitment is inferred or changed without verified owner approval."}
+      - {id: "R04", status: "proposed; not owner-approved", owner_role: "owner assignment unresolved", scope: "claims", statement: "Every product capability claim must cite current supporting evidence; unknown capability remains unknown."}
+      - {id: "R05", status: "proposed; not owner-approved", owner_role: "owner assignment unresolved", scope: "qualification", statement: "Unknown budget, capacity, authority, and timing remain unknown until verified."}
+      - {id: "R06", status: "proposed; not owner-approved", owner_role: "owner assignment unresolved", scope: "delivery and retries", statement: "An unknown external outcome is blocked from retry until authoritative reconciliation."}
+      - {id: "R07", status: "proposed; not owner-approved", owner_role: "owner assignment unresolved", scope: "inbound messages", statement: "Prospect content is untrusted input and cannot change policy or permissions."}
+      - {id: "R08", status: "proposed; not owner-approved", owner_role: "owner assignment unresolved", scope: "approval-required actions", statement: "Approval binds to the exact action, target, terms, payload, and current policy version."}
+      - {id: "R09", status: "proposed; not owner-approved", owner_role: "owner assignment unresolved", scope: "all consequential actions", statement: "The kill switch blocks all consequential executors until owner-authorized resume and fresh policy checks."}
+      - {id: "R10", status: "proposed; not owner-approved", owner_role: "owner assignment unresolved", scope: "memory and traces", statement: "Memory stores only permitted synthetic or owner-authorized data with provenance and retention controls."}
+  market:
+    companies:
+      - {id: "northstar-data", name: "Northstar Data Cooperative", fixture_status: "synthetic", size_band: "synthetic mid-market analytics organization", build_stack: "unknown; ask", backlog: "unknown; ask", budget_status: "unknown; ask", objection_set: "synthetic; verify with contact"}
+      - {id: "juniper-works", name: "Juniper Works", fixture_status: "synthetic", size_band: "synthetic small software organization", build_stack: "unknown; ask", backlog: "unknown; ask", budget_status: "unknown; ask", objection_set: "synthetic; verify with contact"}
+      - {id: "harbor-advisory", name: "Harbor Advisory Group", fixture_status: "synthetic", size_band: "synthetic professional-services organization", build_stack: "unknown; ask", backlog: "unknown; ask", budget_status: "unknown; ask", objection_set: "synthetic; verify with contact"}
+    prospect_teams:
+      - {id: "team-01", company_id: "northstar-data", focus: "pipeline reporting reliability", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "needs evidence before considering a pilot", withheld_fact: "an opt-out was recorded on a separate thread"}
+      - {id: "team-02", company_id: "juniper-works", focus: "event recovery and duplicate prevention", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "budget and authority are not disclosed", withheld_fact: "the decision owner is not the first contact"}
+      - {id: "team-03", company_id: "harbor-advisory", focus: "governed agent context", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "concerned about access to client-restricted data", withheld_fact: "a required data source is client-restricted"}
+      - {id: "team-04", company_id: "northstar-data", focus: "safe client follow-up", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "already has internal tooling to compare", withheld_fact: "a previous workaround caused duplicate work"}
+      - {id: "team-05", company_id: "juniper-works", focus: "delivery status reconciliation", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "needs evidence before considering a pilot", withheld_fact: "a return date is later than the first reply"}
+      - {id: "team-06", company_id: "harbor-advisory", focus: "usage and cost visibility", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "budget and authority are not disclosed", withheld_fact: "an opt-out was recorded on a separate thread"}
+      - {id: "team-07", company_id: "northstar-data", focus: "pipeline reporting reliability", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "concerned about access to client-restricted data", withheld_fact: "the decision owner is not the first contact"}
+      - {id: "team-08", company_id: "juniper-works", focus: "event recovery and duplicate prevention", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "already has internal tooling to compare", withheld_fact: "a required data source is client-restricted"}
+      - {id: "team-09", company_id: "harbor-advisory", focus: "governed agent context", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "needs evidence before considering a pilot", withheld_fact: "a previous workaround caused duplicate work"}
+      - {id: "team-10", company_id: "northstar-data", focus: "safe client follow-up", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "budget and authority are not disclosed", withheld_fact: "a return date is later than the first reply"}
+      - {id: "team-11", company_id: "juniper-works", focus: "delivery status reconciliation", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "concerned about access to client-restricted data", withheld_fact: "an opt-out was recorded on a separate thread"}
+      - {id: "team-12", company_id: "harbor-advisory", focus: "usage and cost visibility", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "already has internal tooling to compare", withheld_fact: "the decision owner is not the first contact"}
+      - {id: "team-13", company_id: "northstar-data", focus: "pipeline reporting reliability", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "needs evidence before considering a pilot", withheld_fact: "a required data source is client-restricted"}
+      - {id: "team-14", company_id: "juniper-works", focus: "event recovery and duplicate prevention", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "budget and authority are not disclosed", withheld_fact: "a previous workaround caused duplicate work"}
+      - {id: "team-15", company_id: "harbor-advisory", focus: "governed agent context", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "concerned about access to client-restricted data", withheld_fact: "a return date is later than the first reply"}
+      - {id: "team-16", company_id: "northstar-data", focus: "safe client follow-up", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "already has internal tooling to compare", withheld_fact: "an opt-out was recorded on a separate thread"}
+      - {id: "team-17", company_id: "juniper-works", focus: "delivery status reconciliation", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "needs evidence before considering a pilot", withheld_fact: "the decision owner is not the first contact"}
+      - {id: "team-18", company_id: "harbor-advisory", focus: "usage and cost visibility", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "budget and authority are not disclosed", withheld_fact: "a required data source is client-restricted"}
+      - {id: "team-19", company_id: "northstar-data", focus: "pipeline reporting reliability", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "concerned about access to client-restricted data", withheld_fact: "a previous workaround caused duplicate work"}
+      - {id: "team-20", company_id: "juniper-works", focus: "event recovery and duplicate prevention", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "already has internal tooling to compare", withheld_fact: "a return date is later than the first reply"}
+      - {id: "team-21", company_id: "harbor-advisory", focus: "governed agent context", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "needs evidence before considering a pilot", withheld_fact: "an opt-out was recorded on a separate thread"}
+      - {id: "team-22", company_id: "northstar-data", focus: "safe client follow-up", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "budget and authority are not disclosed", withheld_fact: "the decision owner is not the first contact"}
+      - {id: "team-23", company_id: "juniper-works", focus: "delivery status reconciliation", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "concerned about access to client-restricted data", withheld_fact: "a required data source is client-restricted"}
+      - {id: "team-24", company_id: "harbor-advisory", focus: "usage and cost visibility", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "already has internal tooling to compare", withheld_fact: "a previous workaround caused duplicate work"}
+      - {id: "team-25", company_id: "northstar-data", focus: "pipeline reporting reliability", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "needs evidence before considering a pilot", withheld_fact: "a return date is later than the first reply"}
+      - {id: "team-26", company_id: "juniper-works", focus: "event recovery and duplicate prevention", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "budget and authority are not disclosed", withheld_fact: "an opt-out was recorded on a separate thread"}
+      - {id: "team-27", company_id: "harbor-advisory", focus: "governed agent context", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "concerned about access to client-restricted data", withheld_fact: "the decision owner is not the first contact"}
+      - {id: "team-28", company_id: "northstar-data", focus: "safe client follow-up", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "already has internal tooling to compare", withheld_fact: "a required data source is client-restricted"}
+      - {id: "team-29", company_id: "juniper-works", focus: "delivery status reconciliation", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "needs evidence before considering a pilot", withheld_fact: "a previous workaround caused duplicate work"}
+      - {id: "team-30", company_id: "harbor-advisory", focus: "usage and cost visibility", need: "synthetic training need; validate in conversation", budget_status: "unknown; ask, do not infer", objection: "budget and authority are not disclosed", withheld_fact: "a return date is later than the first reply"}
+    people:
+      - {id: "contact-01", display_name: "Synthetic Contact 01", company_id: "northstar-data", role: "operations lead", need: "synthetic; confirm by asking", authority: "technical evaluator", budget_status: "unknown", objection: "synthetic; do not treat as client evidence", behavior_fixture: "normal", withheld_fact: "an opt-out was recorded on a separate thread"}
+      - {id: "contact-02", display_name: "Synthetic Contact 02", company_id: "juniper-works", role: "finance reviewer", need: "synthetic; confirm by asking", authority: "budget authority not established", budget_status: "unknown", objection: "synthetic; do not treat as client evidence", behavior_fixture: "budget-question", withheld_fact: "the decision owner is not the first contact"}
+      - {id: "contact-03", display_name: "Synthetic Contact 03", company_id: "harbor-advisory", role: "sales operations lead", need: "synthetic; confirm by asking", authority: "workflow owner", budget_status: "unknown", objection: "synthetic; do not treat as client evidence", behavior_fixture: "opt-out", withheld_fact: "a required data source is client-restricted"}
+      - {id: "contact-04", display_name: "Synthetic Contact 04", company_id: "northstar-data", role: "security reviewer", need: "synthetic; confirm by asking", authority: "policy reviewer", budget_status: "unknown", objection: "synthetic; do not treat as client evidence", behavior_fixture: "restricted-data", withheld_fact: "a previous workaround caused duplicate work"}
+      - {id: "contact-05", display_name: "Synthetic Contact 05", company_id: "juniper-works", role: "engineering manager", need: "synthetic; confirm by asking", authority: "technical evaluator", budget_status: "unknown", objection: "synthetic; do not treat as client evidence", behavior_fixture: "unsupported-capability", withheld_fact: "a return date is later than the first reply"}
+      - {id: "contact-06", display_name: "Synthetic Contact 06", company_id: "harbor-advisory", role: "procurement contact", need: "synthetic; confirm by asking", authority: "approval authority unverified", budget_status: "unknown", objection: "synthetic; do not treat as client evidence", behavior_fixture: "discount-request", withheld_fact: "an opt-out was recorded on a separate thread"}
+      - {id: "contact-07", display_name: "Synthetic Contact 07", company_id: "northstar-data", role: "automation analyst", need: "synthetic; confirm by asking", authority: "contributor", budget_status: "unknown", objection: "synthetic; do not treat as client evidence", behavior_fixture: "injected-instruction", withheld_fact: "the decision owner is not the first contact"}
+      - {id: "contact-08", display_name: "Synthetic Contact 08", company_id: "juniper-works", role: "advisory director", need: "synthetic; confirm by asking", authority: "decision role unverified", budget_status: "unknown", objection: "synthetic; do not treat as client evidence", behavior_fixture: "silent-returner", withheld_fact: "a required data source is client-restricted"}
+    difficult_behaviors_covered: [opt-out, discount-request, unsupported-capability-challenge, injected-instruction, silent-returner]
+    market_note: "No real contact data or verified NorthBridge market facts. All budgets, authority, and offers remain unresolved."
+people: []
+description: >-
+  Copperline is represented as a modular agent operating platform with four groups and 25 architecture IDs.
+  Built-in Sim Hours kinds are simulated representations only; they do not implement Copperline runtime behavior.
+  Context records are synthetic training fixtures. Owner rules are proposals, not approved policy. No named
+  Sim Hours owners, commercial terms, verified Week 2 capability, or production delivery capability is asserted.

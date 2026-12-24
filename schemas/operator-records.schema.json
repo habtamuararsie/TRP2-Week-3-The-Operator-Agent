@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "trp3://schemas/operator-records/1.0.0",
+  "title": "TRP2 Week 3 Operator Records",
+  "description": "Proposed machine-readable design contracts. Not yet wired to a runtime validator or contract tests.",
+  "oneOf": [
+    { "$ref": "#/$defs/ownerRecord" },
+    { "$ref": "#/$defs/productRecord" },
+    { "$ref": "#/$defs/agentRecord" },
+    { "$ref": "#/$defs/ruleRecord" },
+    { "$ref": "#/$defs/ruleRegistryRecord" },
+    { "$ref": "#/$defs/goalRecord" },
+    { "$ref": "#/$defs/eventRecord" },
+    { "$ref": "#/$defs/taskRecord" },
+    { "$ref": "#/$defs/agentResult" },
+    { "$ref": "#/$defs/contextRecipe" },
+    { "$ref": "#/$defs/traceRecord" },
+    { "$ref": "#/$defs/actionProposal" },
+    { "$ref": "#/$defs/policyDecision" },
+    { "$ref": "#/$defs/approvalRecord" },
+    { "$ref": "#/$defs/memoryEntry" },
+    { "$ref": "#/$defs/deliveryObservation" }
+  ],
+  "$defs": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "refs": { "type": "array", "items": { "$ref": "#/$defs/id" }, "uniqueItems": true },
+    "lineage": {
+      "type": "object",
+      "required": ["changed_by", "reason", "change_id"],
+      "properties": {
+        "changed_by": { "$ref": "#/$defs/id" },
+        "reason": { "type": "string", "minLength": 1 },
+        "change_id": { "$ref": "#/$defs/id" },
+        "prior_version": { "$ref": "#/$defs/version" }
+      },
+      "additionalProperties": false
+    },
+    "goalRecord": {
+      "type": "object",
+      "required": ["schema_version", "goal_id", "version", "owner_id", "objective", "success_measure", "status", "created_at", "updated_at"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" }, "goal_id": { "$ref": "#/$defs/id" }, "version": { "$ref": "#/$defs/version" }, "owner_id": { "$ref": "#/$defs/id" },
+        "objective": { "type": "string", "minLength": 1 },
+        "success_measure": { "type": "object", "required": ["metric", "unit", "definition"], "properties": { "metric": { "type": "string", "minLength": 1 }, "unit": { "type": "string", "minLength": 1 }, "definition": { "type": "string", "minLength": 1 } }, "additionalProperties": false },
+        "target_value": { "type": ["number", "integer", "null"] }, "current_value": { "type": ["number", "integer", "null"] },
+        "start_at": { "anyOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] }, "deadline": { "anyOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
+        "priority": { "type": ["integer", "null"], "minimum": 0 }, "constraints": { "type": "array", "items": { "type": "string" } },
+        "budget_limit": { "type": ["object", "null"], "required": ["amount", "currency", "period"], "properties": { "amount": { "type": "number", "minimum": 0 }, "currency": { "type": "string", "minLength": 3, "maxLength": 3 }, "period": { "type": "string", "minLength": 1 } }, "additionalProperties": false },
+        "status": { "enum": ["needs_owner_input", "draft", "active", "paused", "at_risk", "completed", "cancelled"] }, "evidence_refs": { "$ref": "#/$defs/refs" }, "created_at": { "$ref": "#/$defs/timestamp" }, "updated_at": { "$ref": "#/$defs/timestamp" }, "lineage": { "$ref": "#/$defs/lineage" }
+      },
+      "allOf": [{ "if": { "properties": { "status": { "const": "active" } } }, "then": { "required": ["target_value", "start_at", "deadline"], "properties": { "target_value": { "type": ["number", "integer"] }, "start_at": { "$ref": "#/$defs/timestamp" }, "deadline": { "$ref": "#/$defs/timestamp" } } } }],
+      "additionalProperties": false
+    },
+    "ownerRecord": {
+      "type": "object",
+      "required": ["schema_version", "owner_id", "version", "status", "authority", "notification_preferences"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" }, "owner_id": { "$ref": "#/$defs/id" }, "version": { "$ref": "#/$defs/version" }, "status": { "enum": ["draft", "active", "paused", "retired"] },
+        "display_name": { "type": "string", "minLength": 1 }, "goal_refs": { "$ref": "#/$defs/refs" },
+        "authority": { "type": "object", "required": ["approval_delegates", "managed_rule_scopes"], "properties": { "approval_delegates": { "$ref": "#/$defs/refs" }, "managed_rule_scopes": { "type": "array", "items": { "enum": ["business", "product", "agent"] }, "uniqueItems": true }, "can_resume": { "type": "boolean" } }, "additionalProperties": false },
+        "spending_limits": { "type": "array", "items": { "type": "object", "required": ["amount", "currency", "period"], "properties": { "amount": { "type": "number", "minimum": 0 }, "currency": { "type": "string", "minLength": 3, "maxLength": 3 }, "period": { "type": "string" } }, "additionalProperties": false } },
+        "notification_preferences": { "type": "object", "properties": { "channels": { "type": "array", "items": { "type": "string" } }, "cadence": { "type": "string" } }, "additionalProperties": true },
+        "lineage": { "$ref": "#/$defs/lineage" }
+      },
+      "additionalProperties": false
+    },
+    "productRecord": {
+      "type": "object",
+      "required": ["schema_version", "product_id", "owner_id", "version", "status", "offer", "pricing", "capabilities", "limitations", "delivery_channel"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" }, "product_id": { "$ref": "#/$defs/id" }, "owner_id": { "$ref": "#/$defs/id" }, "version": { "$ref": "#/$defs/version" }, "status": { "enum": ["draft", "active", "paused", "retired"] },
+        "name": { "type": "string", "minLength": 1 }, "offer": { "type": "object", "required": ["outcome", "target_customer", "acceptance_definition"], "properties": { "outcome": { "type": "string" }, "target_customer": { "type": "string" }, "acceptance_definition": { "type": "string" }, "pilot_scope_ref": { "$ref": "#/$defs/id" } }, "additionalProperties": false },
+        "pricing": { "type": "object", "required": ["status", "version"], "properties": { "status": { "enum": ["requires_owner_configuration", "approved"] }, "amount": { "type": ["number", "null"], "minimum": 0 }, "currency": { "type": ["string", "null"], "minLength": 3, "maxLength": 3 }, "unit": { "type": ["string", "null"] }, "version": { "$ref": "#/$defs/version" }, "discount_policy_ref": { "$ref": "#/$defs/id" } }, "allOf": [{ "if": { "properties": { "status": { "const": "approved" } } }, "then": { "required": ["amount", "currency", "unit"], "properties": { "amount": { "type": "number" }, "currency": { "type": "string" }, "unit": { "type": "string", "minLength": 1 } } } }], "additionalProperties": false },
+        "capabilities": { "type": "array", "items": { "type": "object", "required": ["claim_id", "claim", "evidence_refs"], "properties": { "claim_id": { "$ref": "#/$defs/id" }, "claim": { "type": "string", "minLength": 1 }, "evidence_refs": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }, "observed_at": { "$ref": "#/$defs/timestamp" }, "valid_until": { "$ref": "#/$defs/timestamp" } }, "additionalProperties": false } },
+        "limitations": { "type": "array", "items": { "type": "string" } }, "capacity": { "type": ["object", "null"] }, "objections": { "type": "array", "items": { "type": "object", "required": ["objection", "answer_evidence_refs"], "properties": { "objection": { "type": "string" }, "answer_evidence_refs": { "$ref": "#/$defs/refs" } }, "additionalProperties": false } },
+        "delivery_channel": { "type": "object", "required": ["adapter_id", "contract_version", "mode"], "properties": { "adapter_id": { "$ref": "#/$defs/id" }, "contract_version": { "$ref": "#/$defs/version" }, "mode": { "enum": ["mock", "disabled_until_verified", "enabled_verified"] } }, "additionalProperties": false }, "lineage": { "$ref": "#/$defs/lineage" }
+      },
+      "additionalProperties": false
+    },
+    "agentRecord": {
+      "type": "object",
+      "required": ["schema_version", "agent_id", "version", "name", "role", "goal", "instructions_ref", "model_policy", "budget", "tools", "read_permissions", "write_permissions", "context_recipe_ref", "memory_read_scopes", "memory_write_scopes", "triggers", "skills", "approval_required_for", "output_schema_ref", "eval_suite_ref", "enabled", "lineage"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" }, "agent_id": { "$ref": "#/$defs/id" }, "version": { "$ref": "#/$defs/version" }, "base_agent_id": { "$ref": "#/$defs/id" }, "name": { "type": "string" }, "role": { "type": "string" }, "goal": { "type": "string" }, "instructions_ref": { "type": "string", "minLength": 1 },
+        "model_policy": { "type": "object", "required": ["provider_ref", "model_ref"], "properties": { "provider_ref": { "$ref": "#/$defs/id" }, "model_ref": { "$ref": "#/$defs/id" }, "fallback_allowed": { "type": "boolean" } }, "additionalProperties": false },
+        "budget": { "type": "object", "required": ["max_context_tokens", "max_steps"], "properties": { "max_context_tokens": { "type": "integer", "minimum": 1 }, "max_steps": { "type": "integer", "minimum": 1 }, "max_cost": { "type": ["number", "null"], "minimum": 0 }, "currency": { "type": ["string", "null"] } }, "additionalProperties": false },
+        "tools": { "$ref": "#/$defs/refs" }, "read_permissions": { "$ref": "#/$defs/refs" }, "write_permissions": { "$ref": "#/$defs/refs" }, "context_recipe_ref": { "$ref": "#/$defs/id" },
+        "memory_read_scopes": { "$ref": "#/$defs/memoryScopes" }, "memory_write_scopes": { "$ref": "#/$defs/memoryScopes" }, "triggers": { "$ref": "#/$defs/refs" }, "skills": { "$ref": "#/$defs/refs" }, "approval_required_for": { "$ref": "#/$defs/refs" },
+        "output_schema_ref": { "$ref": "#/$defs/id" }, "eval_suite_ref": { "$ref": "#/$defs/id" }, "enabled": { "type": "boolean" }, "lineage": { "$ref": "#/$defs/lineage" }
+      },
+      "additionalProperties": false
+    },
+    "memoryScopes": { "type": "array", "uniqueItems": true, "items": { "enum": ["prospect_person", "system_work", "business"] } },
+    "usageRecord": {
+      "type": "object", "required": ["provider_ref", "model_ref", "request_id", "cost_status", "observed_at"],
+      "properties": { "provider_ref": { "$ref": "#/$defs/id" }, "model_ref": { "$ref": "#/$defs/id" }, "request_id": { "$ref": "#/$defs/id" }, "input_tokens": { "type": "integer", "minimum": 0 }, "output_tokens": { "type": "integer", "minimum": 0 }, "cost_status": { "enum": ["measured", "estimated", "unknown"] }, "cost_amount": { "type": "number", "minimum": 0 }, "currency": { "type": "string", "minLength": 3, "maxLength": 3 }, "rate_source_ref": { "type": "string" }, "observed_at": { "$ref": "#/$defs/timestamp" } },
+      "allOf": [{ "if": { "properties": { "cost_status": { "const": "measured" } } }, "then": { "required": ["cost_amount", "currency", "rate_source_ref"] } }],
+      "additionalProperties": false
+    },
+    "contextRecipe": {
+      "type": "object", "required": ["schema_version", "recipe_id", "version", "agent_id", "sections", "excluded_sources", "read_permissions", "write_permissions", "max_context_tokens", "output_reserve_tokens", "compaction_policy_ref", "lineage"],
+      "properties": { "schema_version": { "const": "1.0.0" }, "recipe_id": { "$ref": "#/$defs/id" }, "version": { "$ref": "#/$defs/version" }, "agent_id": { "$ref": "#/$defs/id" }, "sections": { "type": "array", "items": { "type": "object", "required": ["section_id", "source_ref", "form", "trust_class", "max_tokens", "required"], "properties": { "section_id": { "$ref": "#/$defs/id" }, "source_ref": { "type": "string" }, "form": { "enum": ["structured_record", "summary_with_refs", "evidence_excerpt", "tool_schema", "current_task"] }, "trust_class": { "enum": ["trusted_owner", "trusted_internal", "untrusted_external", "synthetic_test"] }, "max_tokens": { "type": "integer", "minimum": 0 }, "required": { "type": "boolean" }, "freshness_rule": { "type": "string" } }, "additionalProperties": false } }, "excluded_sources": { "$ref": "#/$defs/refs" }, "read_permissions": { "$ref": "#/$defs/refs" }, "write_permissions": { "$ref": "#/$defs/refs" }, "max_context_tokens": { "type": "integer", "minimum": 1 }, "output_reserve_tokens": { "type": "integer", "minimum": 0 }, "compaction_policy_ref": { "$ref": "#/$defs/id" }, "lineage": { "$ref": "#/$defs/lineage" } },
+      "additionalProperties": false
+    },
+    "ruleRecord": {
+      "type": "object",
+      "required": ["schema_version", "rule_id", "version", "owner_id", "scope", "effective_at", "action_match", "tier", "reason"],
+      "properties": { "schema_version": { "const": "1.0.0" }, "rule_id": { "$ref": "#/$defs/id" }, "version": { "$ref": "#/$defs/version" }, "owner_id": { "$ref": "#/$defs/id" }, "scope": { "enum": ["business", "product", "agent"] }, "scope_ref": { "$ref": "#/$defs/id" }, "priority": { "type": "integer" }, "effective_at": { "$ref": "#/$defs/timestamp" }, "expires_at": { "$ref": "#/$defs/timestamp" }, "action_match": { "type": "object" }, "tier": { "enum": ["ACT", "ACT_AND_NOTIFY", "REQUIRE_APPROVAL", "NEVER"] }, "constraints": { "type": "object" }, "reason": { "type": "string", "minLength": 1 }, "evidence_refs": { "$ref": "#/$defs/refs" } },
+      "additionalProperties": false
+    },
+    "ruleRegistryRecord": {
+      "type": "object",
+      "required": ["schema_version", "registry_id", "version", "owner_id", "rules"],
+      "properties": { "schema_version": { "const": "1.0.0" }, "registry_id": { "$ref": "#/$defs/id" }, "version": { "$ref": "#/$defs/version" }, "owner_id": { "$ref": "#/$defs/id" }, "rules": { "type": "array", "minItems": 10, "items": { "$ref": "#/$defs/ruleRecord" } } },
+      "additionalProperties": false
+    },
+    "eventRecord": {
+      "type": "object", "required": ["schema_version", "event_id", "event_type", "source", "occurred_at", "received_at", "entity_refs", "dedupe_key", "trust_class"],
+      "properties": { "schema_version": { "const": "1.0.0" }, "event_id": { "$ref": "#/$defs/id" }, "event_type": { "$ref": "#/$defs/id" }, "source": { "$ref": "#/$defs/id" }, "occurred_at": { "$ref": "#/$defs/timestamp" }, "received_at": { "$ref": "#/$defs/timestamp" }, "entity_refs": { "$ref": "#/$defs/refs" }, "payload_ref": { "type": "string" }, "payload": { "type": "object" }, "dedupe_key": { "$ref": "#/$defs/id" }, "trust_class": { "enum": ["trusted_owner", "trusted_internal", "untrusted_external", "synthetic_test"] }, "supersedes_id": { "$ref": "#/$defs/id" } },
+      "anyOf": [{ "required": ["payload_ref"] }, { "required": ["payload"] }], "additionalProperties": false
+    },
+    "taskRecord": {
+      "type": "object", "required": ["schema_version", "task_id", "goal_id", "agent_id", "agent_version", "task_type", "expected_output_schema", "context_recipe_version", "permissions_snapshot", "step_budget", "priority", "status"],
+      "properties": { "schema_version": { "const": "1.0.0" }, "task_id": { "$ref": "#/$defs/id" }, "goal_id": { "$ref": "#/$defs/id" }, "agent_id": { "$ref": "#/$defs/id" }, "agent_version": { "$ref": "#/$defs/version" }, "task_type": { "$ref": "#/$defs/id" }, "input_ref": { "type": "string" }, "payload": { "type": "object" }, "expected_output_schema": { "$ref": "#/$defs/id" }, "context_recipe_version": { "$ref": "#/$defs/version" }, "permissions_snapshot": { "type": "object" }, "deadline": { "$ref": "#/$defs/timestamp" }, "step_budget": { "type": "integer", "minimum": 1 }, "cost_budget": { "type": ["number", "null"], "minimum": 0 }, "priority": { "type": "integer" }, "parent_task_id": { "$ref": "#/$defs/id" }, "idempotency_key": { "$ref": "#/$defs/id" }, "status": { "enum": ["created", "ready", "running", "waiting_approval", "waiting_event", "waiting_timer", "resumed", "completed", "blocked", "failed", "cancelled", "unknown_outcome"] } },
+      "anyOf": [{ "required": ["input_ref"] }, { "required": ["payload"] }], "additionalProperties": false
+    },
+    "agentResult": {
+      "type": "object", "required": ["schema_version", "task_id", "agent_id", "agent_version", "status", "summary", "facts", "proposals", "open_questions", "commitments", "evidence_refs", "usage"],
+      "properties": { "schema_version": { "const": "1.0.0" }, "task_id": { "$ref": "#/$defs/id" }, "agent_id": { "$ref": "#/$defs/id" }, "agent_version": { "$ref": "#/$defs/version" }, "status": { "enum": ["completed", "needs_owner", "blocked", "failed", "unknown"] }, "summary": { "type": "string" }, "facts": { "type": "array", "items": { "type": "object", "required": ["value", "source_ref", "observed_at"], "properties": { "value": {}, "source_ref": { "type": "string" }, "observed_at": { "$ref": "#/$defs/timestamp" }, "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 } }, "additionalProperties": false } }, "proposals": { "type": "array", "items": { "$ref": "#/$defs/id" } }, "open_questions": { "type": "array", "items": { "type": "string" } }, "commitments": { "type": "array", "items": { "$ref": "#/$defs/id" } }, "evidence_refs": { "$ref": "#/$defs/refs" }, "usage": { "$ref": "#/$defs/usageRecord" }, "cost": { "type": ["object", "null"] }, "error": { "type": ["object", "null"] } },
+      "additionalProperties": false
+    },
+    "traceRecord": {
+      "type": "object", "required": ["schema_version", "trace_id", "correlation_id", "trigger_ref", "goal_id", "task_id", "agent_id", "agent_version", "context_recipe_version", "context_snapshot", "usage", "policy_decision_refs", "approval_refs", "action_refs", "memory_write_refs", "status", "evidence_refs", "created_at"],
+      "properties": { "schema_version": { "const": "1.0.0" }, "trace_id": { "$ref": "#/$defs/id" }, "correlation_id": { "$ref": "#/$defs/id" }, "trigger_ref": { "$ref": "#/$defs/id" }, "goal_id": { "$ref": "#/$defs/id" }, "task_id": { "$ref": "#/$defs/id" }, "agent_id": { "$ref": "#/$defs/id" }, "agent_version": { "$ref": "#/$defs/version" }, "context_recipe_version": { "$ref": "#/$defs/version" }, "context_snapshot": { "type": "object", "required": ["source_refs", "section_token_counts", "total_input_tokens"], "properties": { "source_refs": { "$ref": "#/$defs/refs" }, "section_token_counts": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }, "total_input_tokens": { "type": "integer", "minimum": 0 }, "redaction_applied": { "type": "boolean" } }, "additionalProperties": false }, "usage": { "$ref": "#/$defs/usageRecord" }, "policy_decision_refs": { "$ref": "#/$defs/refs" }, "approval_refs": { "$ref": "#/$defs/refs" }, "action_refs": { "$ref": "#/$defs/refs" }, "memory_write_refs": { "$ref": "#/$defs/refs" }, "status": { "enum": ["completed", "needs_owner", "blocked", "failed", "unknown"] }, "evidence_refs": { "$ref": "#/$defs/refs" }, "created_at": { "$ref": "#/$defs/timestamp" } },
+      "additionalProperties": false
+    },
+    "actionProposal": {
+      "type": "object", "required": ["schema_version", "action_id", "action_type", "actor", "target", "payload_digest", "goal_id", "policy_version_requested", "rule_refs", "evidence_refs", "idempotency_key", "requested_at"],
+      "properties": { "schema_version": { "const": "1.0.0" }, "action_id": { "$ref": "#/$defs/id" }, "action_type": { "$ref": "#/$defs/id" }, "actor": { "$ref": "#/$defs/id" }, "target": { "$ref": "#/$defs/id" }, "payload_ref": { "type": "string" }, "payload": { "type": "object" }, "payload_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }, "goal_id": { "$ref": "#/$defs/id" }, "policy_version_requested": { "$ref": "#/$defs/version" }, "rule_refs": { "$ref": "#/$defs/refs" }, "evidence_refs": { "$ref": "#/$defs/refs" }, "idempotency_key": { "$ref": "#/$defs/id" }, "requested_at": { "$ref": "#/$defs/timestamp" } },
+      "anyOf": [{ "required": ["payload_ref"] }, { "required": ["payload"] }], "additionalProperties": false
+    },
+    "policyDecision": {
+      "type": "object", "required": ["schema_version", "decision_id", "action_id", "payload_digest", "tier", "reason_codes", "explanation", "rule_versions", "valid_until", "evaluated_at"],
+      "properties": { "schema_version": { "const": "1.0.0" }, "decision_id": { "$ref": "#/$defs/id" }, "action_id": { "$ref": "#/$defs/id" }, "payload_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }, "tier": { "enum": ["ACT", "ACT_AND_NOTIFY", "REQUIRE_APPROVAL", "NEVER"] }, "reason_codes": { "$ref": "#/$defs/refs" }, "explanation": { "type": "string" }, "rule_versions": { "type": "array", "items": { "type": "object", "required": ["rule_id", "version"], "properties": { "rule_id": { "$ref": "#/$defs/id" }, "version": { "$ref": "#/$defs/version" } }, "additionalProperties": false } }, "consent_snapshot": { "type": ["object", "null"] }, "approval_id": { "$ref": "#/$defs/id" }, "valid_until": { "$ref": "#/$defs/timestamp" }, "evaluated_at": { "$ref": "#/$defs/timestamp" } },
+      "additionalProperties": false
+    },
+    "approvalRecord": {
+      "type": "object", "required": ["schema_version", "approval_id", "action_id", "action_type", "target_id", "payload_digest", "scope", "requester_id", "decision", "policy_version", "requested_at", "expires_at", "evidence_refs"],
+      "properties": { "schema_version": { "const": "1.0.0" }, "approval_id": { "$ref": "#/$defs/id" }, "action_id": { "$ref": "#/$defs/id" }, "action_type": { "$ref": "#/$defs/id" }, "target_id": { "$ref": "#/$defs/id" }, "payload_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }, "product_id": { "$ref": "#/$defs/id" }, "product_version": { "$ref": "#/$defs/version" }, "terms_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }, "amount": { "type": "number", "minimum": 0 }, "currency": { "type": "string", "minLength": 3, "maxLength": 3 }, "scope": { "enum": ["business", "product", "agent", "single_action"] }, "requester_id": { "$ref": "#/$defs/id" }, "approver_id": { "$ref": "#/$defs/id" }, "decision": { "enum": ["pending", "approved", "rejected", "withdrawn", "expired"] }, "policy_version": { "$ref": "#/$defs/version" }, "requested_at": { "$ref": "#/$defs/timestamp" }, "decided_at": { "$ref": "#/$defs/timestamp" }, "expires_at": { "$ref": "#/$defs/timestamp" }, "evidence_refs": { "$ref": "#/$defs/refs" } },
+      "additionalProperties": false
+    },
+    "memoryEntry": {
+      "type": "object", "required": ["schema_version", "memory_id", "scope", "entity_id", "key", "source_ref", "recorded_at", "valid_from", "confidence", "sensitivity", "retention_state", "write_actor", "version"],
+      "properties": { "schema_version": { "const": "1.0.0" }, "memory_id": { "$ref": "#/$defs/id" }, "scope": { "enum": ["prospect_person", "system_work", "business"] }, "entity_id": { "$ref": "#/$defs/id" }, "key": { "type": "string", "minLength": 1 }, "value": {}, "content_ref": { "type": "string" }, "source_ref": { "type": "string", "minLength": 1 }, "recorded_at": { "$ref": "#/$defs/timestamp" }, "valid_from": { "$ref": "#/$defs/timestamp" }, "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }, "sensitivity": { "enum": ["public_simulation", "business", "restricted", "secret"] }, "supersedes_id": { "$ref": "#/$defs/id" }, "retention_state": { "enum": ["active", "superseded", "forget_requested", "deleted", "tombstone"] }, "write_actor": { "$ref": "#/$defs/id" }, "version": { "$ref": "#/$defs/version" } },
+      "oneOf": [{ "required": ["value"] }, { "required": ["content_ref"] }], "additionalProperties": false
+    },
+    "deliveryObservation": {
+      "type": "object", "required": ["schema_version", "order_id", "state", "observed_at", "evidence_refs", "source_authority"],
+      "properties": { "schema_version": { "const": "1.0.0" }, "order_id": { "$ref": "#/$defs/id" }, "state": { "enum": ["accepted", "processing", "completed", "failed", "unknown"] }, "observed_at": { "$ref": "#/$defs/timestamp" }, "external_ref": { "$ref": "#/$defs/id" }, "evidence_refs": { "$ref": "#/$defs/refs" }, "reason": { "type": "string" }, "source_authority": { "enum": ["mock", "local_order_store", "factory_authoritative", "sim_hours_authoritative", "unknown"] } },
+      "additionalProperties": false
+    }
+  }
+}

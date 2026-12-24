@@ -1,0 +1,36 @@
+[
+  {
+    "schema_version": "1.0.0",
+    "product_id": "week2-delivery-harness",
+    "version": "1.0.0",
+    "status": "sandbox_fixture",
+    "lineage": { "source": "synthetic_fixture", "week2_contract": "Factory contract v1" },
+    "name": "Week 2 Delivery Harness (Sandbox)",
+    "offer": "Turns a verified spec into a tested change via Factory contract v1.",
+    "price": { "amount": 0, "currency": "USD", "unit": "sandbox_pilot", "approved_discounts": [] },
+    "pilot_terms": "Sandbox pilot only; production delivery disabled.",
+    "capabilities": ["spec_to_verified_change", "order_status_tracking"],
+    "limitations": ["no_production_deployment", "requires_verified_spec"],
+    "evidence_refs": ["DELIVERY_INTEGRATION.md", "OPERATOR_CONTRACT_V1.md"],
+    "objections": ["Requires clear acceptance criteria before pilot start"],
+    "delivery_channel": "factory_contract_v1_fail_closed",
+    "capacity": 5
+  },
+  {
+    "schema_version": "1.0.0",
+    "product_id": "codebase-audit-sprint",
+    "version": "1.0.0",
+    "status": "sandbox_fixture",
+    "lineage": { "source": "synthetic_fixture" },
+    "name": "Codebase Audit Sprint (Sandbox)",
+    "offer": "Automated static and architectural audit of a repository.",
+    "price": { "amount": 0, "currency": "USD", "unit": "sandbox_sprint", "approved_discounts": [] },
+    "pilot_terms": "Sandbox audit report only.",
+    "capabilities": ["static_audit", "risk_summary"],
+    "limitations": ["no_live_remediation"],
+    "evidence_refs": ["ARCHITECTURE.md"],
+    "objections": ["Read-only analysis only"],
+    "delivery_channel": "local_sandbox_report",
+    "capacity": 10
+  }
+]

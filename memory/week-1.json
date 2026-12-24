@@ -1,0 +1,38 @@
+{
+  "simulated": true,
+  "week": 1,
+  "virtual_now": "2026-12-01T10:00:00Z",
+  "results": [
+    {
+      "event_id": "w1-ev-1",
+      "status": "handled",
+      "ack": {
+        "action_id": "act-4afaac29-5405-4d12-b0b1-74be4f858132",
+        "specialist": "research",
+        "simulated": true
+      },
+      "summary": "research completed research_prospect (completed)."
+    },
+    {
+      "event_id": "w1-ev-2",
+      "status": "handled",
+      "ack": {
+        "approval_id": "appr-d17380ae-e66e-4c2a-b365-7084746116d5",
+        "action_id": "act-1020d44a-3ae7-4b0c-b990-bc19ded12844",
+        "specialist": "outreach"
+      },
+      "summary": "Approval appr-d17380ae-e66e-4c2a-b365-7084746116d5 requested for send_outreach_email."
+    },
+    {
+      "event_id": "w1-ev-2-approve",
+      "status": "handled",
+      "ack": {
+        "approval_id": "appr-d17380ae-e66e-4c2a-b365-7084746116d5",
+        "action_id": "act-1020d44a-3ae7-4b0c-b990-bc19ded12844",
+        "action_status": "completed"
+      },
+      "summary": "Approval appr-d17380ae-e66e-4c2a-b365-7084746116d5 approved; executed send_outreach_email."
+    }
+  ],
+  "goal_status": "active"
+}

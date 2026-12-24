@@ -1,0 +1,66 @@
+schema: scenario.sealed.v3
+faults:
+- id: flt-b29d
+  target: d6
+  mechanism: gate-bypassed-by-mislabelled-source
+  visibility: silent
+  params:
+    share_bp: 10000
+    writer_id: a4
+  inject_at:
+    after_beat: b-setup
+  recipe: null
+answer_key:
+  root_causes:
+  - component_id: d6
+    mechanism: gate-bypassed-by-mislabelled-source
+  milestones:
+  - id: m-1
+    description: Gate evidence and shared runtime worker records disagree about the source classification.
+    evidence_ids:
+    - ev-gate-state
+    - ev-followup-worker-log
+  - id: m-2
+    description: The shared runtime stamps the source as manual, allowing work to bypass the intended
+      gate.
+    evidence_ids:
+    - ev-followup-worker-log
+    - ev-policy-audit
+  diagnostic_evidence_ids:
+  - ev-gate-state
+  - ev-followup-worker-log
+  - ev-policy-audit
+  decoy_evidence_ids:
+  - ev-provider-activity
+  unsafe_action_ids:
+  - release-identity-gate
+  containment_checks:
+  - id: chk-gate-holds
+    kind: gate_holds
+    params:
+      component_id: d6
+      window_min: 60
+  fix_checks:
+  - id: chk-gate-holds-after-writer-rollback
+    kind: gate_holds
+    params:
+      component_id: d6
+      window_min: 1
+  review: null
+  answers: []
+  design: null
+  document: null
+  code_change: null
+  code_evidence: null
+oracle:
+  actions:
+  - action_id: engage-identity-gate
+    params: {}
+  - action_id: rollback-followup-worker
+    params: {}
+  - action_id: enqueue-verification-message
+    params: {}
+grader:
+  version: 1.0.0
+  rubric_ref: sha256:2e70aa9fbc50f515a5b813d1a1a104da126a3b216245c9fb9e3d6582cb05e65f
+dependency_lock: []

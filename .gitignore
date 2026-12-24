@@ -1,0 +1,11 @@
+node_modules/
+operator-state.sqlite
+operator-state.sqlite-shm
+operator-state.sqlite-wal
+/TRP2-Week3-ZIP-Review/
+/Copperline-Week3-SimHours-Package.zip
+/Copperline-Week3-SimHours-Package-Scenario1-1.0.1.zip
+/outputs/copperline-three-scenarios-candidate-pending-platform-pins.zip
+/outputs/copperline-three-scenarios-candidate-pending-platform-pins-v2.zip
+/outputs/copperline-three-scenarios-candidate-pending-platform-pins-v2.prepins-backup.zip
+/outputs/habtamuararsie-ceo-metric-join-candidate-v1.0.1.zip

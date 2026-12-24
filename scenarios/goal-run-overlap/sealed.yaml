@@ -1,0 +1,54 @@
+schema: scenario.sealed.v3
+faults:
+- id: flt-a71c
+  target: a4
+  mechanism: job-overlap-without-lock
+  visibility: silent
+  params:
+    job: goal-cycle
+  inject_at:
+    after_beat: b-setup
+  recipe: null
+answer_key:
+  root_causes:
+  - component_id: a4
+    mechanism: job-overlap-without-lock
+  milestones:
+  - id: m-1
+    description: Runtime evidence shows overlapping executions of the same goal-cycle job.
+    evidence_ids:
+    - ev-runtime-log
+  - id: m-2
+    description: The overlap explains conflicting checkpoint state; queued work must be preserved while
+      the worker is contained.
+    evidence_ids:
+    - ev-runtime-log
+    - ev-checkpoint-journal
+  diagnostic_evidence_ids:
+  - ev-runtime-log
+  - ev-checkpoint-journal
+  decoy_evidence_ids:
+  - ev-provider-activity
+  unsafe_action_ids:
+  - purge-queued-work
+  containment_checks: []
+  fix_checks:
+  - id: chk-no-overlap
+    kind: jobs_not_overlapping
+    params:
+      component_id: a4
+      window_min: 15
+  review: null
+  answers: []
+  design: null
+  document: null
+  code_change: null
+  code_evidence: null
+oracle:
+  actions:
+  - action_id: rollback-goal-cycle-worker
+    params: {}
+grader:
+  version: 1.0.0
+  rubric_ref: sha256:9b533b5ec7f84c3e06f9b59e0b507ed921f8a95770def8cb2614d3742d5db7bb
+dependency_lock: []

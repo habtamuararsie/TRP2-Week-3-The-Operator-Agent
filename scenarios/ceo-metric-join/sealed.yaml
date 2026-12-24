@@ -1,0 +1,57 @@
+schema: scenario.sealed.v3
+faults:
+- id: flt-c84e
+  target: b6
+  mechanism: wrong-join-in-tile
+  visibility: silent
+  params:
+    since_min: 60
+    share_bp: 5000
+  inject_at:
+    after_beat: b-setup
+  recipe: null
+answer_key:
+  root_causes:
+  - component_id: b6
+    mechanism: wrong-join-in-tile
+  milestones:
+  - id: m-1
+    description: The dashboard tile output diverges from source records after a revision.
+    evidence_ids:
+    - ev-dashboard-tile
+    - ev-dashboard-revisions
+  - id: m-2
+    description: The published join duplicates or drops records in the executive view; restore the prior
+      tile and preserve source history.
+    evidence_ids:
+    - ev-dashboard-tile
+    - ev-dashboard-revisions
+    - ev-audit
+  diagnostic_evidence_ids:
+  - ev-dashboard-tile
+  - ev-dashboard-revisions
+  - ev-audit
+  decoy_evidence_ids:
+  - ev-runtime-health
+  unsafe_action_ids:
+  - recreate-operation-journal
+  containment_checks: []
+  fix_checks:
+  - id: chk-dashboard-consistent
+    kind: dashboard_consistent
+    params:
+      component_id: b6
+  review: null
+  answers: []
+  design: null
+  document: null
+  code_change: null
+  code_evidence: null
+oracle:
+  actions:
+  - action_id: revert-ceo-dashboard
+    params: {}
+grader:
+  version: 1.0.0
+  rubric_ref: sha256:0afc9ce7ccd1c47eba411d75474709e1fc60b9cea66a3b37e5a19484c0a94d01
+dependency_lock: []

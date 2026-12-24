@@ -1,0 +1,383 @@
+{
+  "simulated": true,
+  "run": {
+    "schema_version": "1.0.0",
+    "run_id": "run-four-week-sim",
+    "goal_id": "goal-run-four-week-sim",
+    "status": "working",
+    "revision": 2,
+    "state": {
+      "client_name": "Copperline Synthetic Client",
+      "adapter_mode": "local-sandbox"
+    },
+    "created_at": "2026-12-01T09:00:00Z",
+    "updated_at": "2026-12-22T10:00:00Z",
+    "heartbeat_at": "2026-12-22T10:00:00Z"
+  },
+  "tasks": [
+    {
+      "schema_version": "1.0.0",
+      "task_id": "task-w1-ev-1",
+      "run_id": "run-four-week-sim",
+      "event_id": "w1-ev-1",
+      "specialist": "research",
+      "status": "completed",
+      "input": {
+        "client": "SimCorp Alpha",
+        "product_id": "week2-delivery-harness",
+        "intent": "research"
+      },
+      "output": {
+        "simulated": true,
+        "evidence_class": "synthetic_test",
+        "action_id": "act-4afaac29-5405-4d12-b0b1-74be4f858132",
+        "action_type": "research_prospect",
+        "payload_digest": "19bd3c8d2f1f31ef1d988c72af1db0286d9b4208497ea5c792a611583eb53f4f",
+        "message": "Local sandbox action recorded; no external system was called.",
+        "context_bytes": 120,
+        "policy_tier": "ACT",
+        "forecast_id": "fc-w1-ev-1"
+      },
+      "attempt_count": 1,
+      "created_at": "2026-12-01T10:00:00Z",
+      "updated_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "task_id": "task-w1-ev-2",
+      "run_id": "run-four-week-sim",
+      "event_id": "w1-ev-2",
+      "specialist": "outreach",
+      "status": "waiting_approval",
+      "input": {
+        "client": "BetaWorks Sim",
+        "product_id": "codebase-audit-sprint",
+        "intent": "outreach"
+      },
+      "output": {
+        "approval_id": "appr-d17380ae-e66e-4c2a-b365-7084746116d5",
+        "action_id": "act-1020d44a-3ae7-4b0c-b990-bc19ded12844"
+      },
+      "attempt_count": 1,
+      "created_at": "2026-12-01T10:00:00Z",
+      "updated_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "task_id": "task-w2-ev-1",
+      "run_id": "run-four-week-sim",
+      "event_id": "w2-ev-1",
+      "specialist": "conversation",
+      "status": "completed",
+      "input": {
+        "from": "buyer@simcorp-alpha.example",
+        "intent": "interested"
+      },
+      "output": {
+        "simulated": true,
+        "evidence_class": "synthetic_test",
+        "action_id": "act-2d0c50b9-e643-4a58-acfe-aaf02a89f2aa",
+        "action_type": "log_conversation_note",
+        "payload_digest": "6781427ed0362c9975d3b62d8ea089e40b3e81a99b9365ce5d7711794fb50ff4",
+        "message": "Local sandbox action recorded; no external system was called.",
+        "context_bytes": 100,
+        "policy_tier": "ACT_AND_TELL_OWNER",
+        "forecast_id": "fc-w2-ev-1"
+      },
+      "attempt_count": 1,
+      "created_at": "2026-12-08T10:00:00Z",
+      "updated_at": "2026-12-08T10:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "task_id": "task-w2-ev-2",
+      "run_id": "run-four-week-sim",
+      "event_id": "w2-ev-2",
+      "specialist": "research",
+      "status": "blocked",
+      "input": {
+        "action_type": "production_delivery"
+      },
+      "output": {
+        "blocked": true,
+        "reason": "Action production_delivery is prohibited by policy (production/live actions disabled)."
+      },
+      "attempt_count": 1,
+      "created_at": "2026-12-08T10:00:00Z",
+      "updated_at": "2026-12-08T10:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "task_id": "task-w3-ev-1",
+      "run_id": "run-four-week-sim",
+      "event_id": "w3-ev-1",
+      "specialist": "pilot_delivery",
+      "status": "waiting_approval",
+      "input": {
+        "product_id": "week2-delivery-harness",
+        "stage": "sandbox-pilot"
+      },
+      "output": {
+        "approval_id": "appr-baf92df2-0ff3-4d06-b062-d7b2a1e08e05",
+        "action_id": "act-5d758a83-30ca-48ed-bf58-f159cc2d69ff"
+      },
+      "attempt_count": 1,
+      "created_at": "2026-12-15T10:00:00Z",
+      "updated_at": "2026-12-15T10:00:00Z"
+    }
+  ],
+  "decisions": [
+    {
+      "schema_version": "1.0.0",
+      "decision_id": "dec-2976e45a-c1fc-4eea-9f55-37c4ff971677",
+      "run_id": "run-four-week-sim",
+      "event_id": null,
+      "action_id": null,
+      "decision_type": "session.start",
+      "outcome": "accepted",
+      "reason": "Started goal-driven run in local-sandbox mode.",
+      "evidence_refs": [
+        "goal:goal-run-four-week-sim"
+      ],
+      "created_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "decision_id": "dec-16cd0a2f-2112-4fba-8341-2cb44dee18dd",
+      "run_id": "run-four-week-sim",
+      "event_id": null,
+      "action_id": "act-4afaac29-5405-4d12-b0b1-74be4f858132",
+      "decision_type": "outbox.execute",
+      "outcome": "completed",
+      "reason": "Executed research_prospect via local-sandbox.",
+      "evidence_refs": [
+        "action:act-4afaac29-5405-4d12-b0b1-74be4f858132"
+      ],
+      "created_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "decision_id": "dec-fc6b4a50-85b5-4271-97f3-7bc3a3b5aee6",
+      "run_id": "run-four-week-sim",
+      "event_id": "w1-ev-2",
+      "action_id": "act-1020d44a-3ae7-4b0c-b990-bc19ded12844",
+      "decision_type": "policy.evaluate",
+      "outcome": "require_approval",
+      "reason": "Action send_outreach_email requires owner approval before execution.",
+      "evidence_refs": [
+        "approval:appr-d17380ae-e66e-4c2a-b365-7084746116d5"
+      ],
+      "created_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "decision_id": "dec-372cf94b-53b8-4b94-984d-b579260f894b",
+      "run_id": "run-four-week-sim",
+      "event_id": null,
+      "action_id": "act-1020d44a-3ae7-4b0c-b990-bc19ded12844",
+      "decision_type": "outbox.execute",
+      "outcome": "completed",
+      "reason": "Executed send_outreach_email via local-sandbox.",
+      "evidence_refs": [
+        "action:act-1020d44a-3ae7-4b0c-b990-bc19ded12844"
+      ],
+      "created_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "decision_id": "dec-ea44ffc0-b447-46f4-8793-57e230b1322f",
+      "run_id": "run-four-week-sim",
+      "event_id": null,
+      "action_id": "act-2d0c50b9-e643-4a58-acfe-aaf02a89f2aa",
+      "decision_type": "outbox.execute",
+      "outcome": "completed",
+      "reason": "Executed log_conversation_note via local-sandbox.",
+      "evidence_refs": [
+        "action:act-2d0c50b9-e643-4a58-acfe-aaf02a89f2aa"
+      ],
+      "created_at": "2026-12-08T10:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "decision_id": "dec-4ea0e1bd-fc31-4fca-a5ee-6896e07a6fd6",
+      "run_id": "run-four-week-sim",
+      "event_id": "w2-ev-2",
+      "action_id": "act-4606201c-9119-4cb9-b833-42f17938f745",
+      "decision_type": "policy.evaluate",
+      "outcome": "denied",
+      "reason": "Action production_delivery is prohibited by policy (production/live actions disabled).",
+      "evidence_refs": [
+        "action:act-4606201c-9119-4cb9-b833-42f17938f745"
+      ],
+      "created_at": "2026-12-08T10:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "decision_id": "dec-900a022d-59ff-4cc5-8a31-fdaa3bb995ce",
+      "run_id": "run-four-week-sim",
+      "event_id": "w3-ev-1",
+      "action_id": "act-5d758a83-30ca-48ed-bf58-f159cc2d69ff",
+      "decision_type": "policy.evaluate",
+      "outcome": "require_approval",
+      "reason": "Action deploy_pilot requires owner approval before execution.",
+      "evidence_refs": [
+        "approval:appr-baf92df2-0ff3-4d06-b062-d7b2a1e08e05"
+      ],
+      "created_at": "2026-12-15T10:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "decision_id": "dec-c001d287-2287-4e5b-a37b-fd74ee89e734",
+      "run_id": "run-four-week-sim",
+      "event_id": null,
+      "action_id": "act-5d758a83-30ca-48ed-bf58-f159cc2d69ff",
+      "decision_type": "outbox.execute",
+      "outcome": "completed",
+      "reason": "Executed deploy_pilot via local-sandbox.",
+      "evidence_refs": [
+        "action:act-5d758a83-30ca-48ed-bf58-f159cc2d69ff"
+      ],
+      "created_at": "2026-12-15T10:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "decision_id": "dec-11ac8b4b-6a0e-4f70-bf5d-23f204514b4e",
+      "run_id": "run-four-week-sim",
+      "event_id": "w4-ev-1",
+      "action_id": null,
+      "decision_type": "owner.changed",
+      "outcome": "updated",
+      "reason": "Applied owner goal update.",
+      "evidence_refs": [
+        "event:w4-ev-1"
+      ],
+      "created_at": "2026-12-22T10:00:00Z"
+    }
+  ],
+  "actions": [
+    {
+      "schema_version": "1.0.0",
+      "action_id": "act-4afaac29-5405-4d12-b0b1-74be4f858132",
+      "run_id": "run-four-week-sim",
+      "idempotency_key": "run-four-week-sim:w1-ev-1:research_prospect",
+      "action_type": "research_prospect",
+      "target": "sandbox://copperline/research",
+      "payload": {
+        "client": "SimCorp Alpha"
+      },
+      "payload_digest": "19bd3c8d2f1f31ef1d988c72af1db0286d9b4208497ea5c792a611583eb53f4f",
+      "policy_tier": "ACT",
+      "status": "completed",
+      "approval_id": null,
+      "result": {
+        "simulated": true,
+        "evidence_class": "synthetic_test",
+        "action_id": "act-4afaac29-5405-4d12-b0b1-74be4f858132",
+        "action_type": "research_prospect",
+        "payload_digest": "19bd3c8d2f1f31ef1d988c72af1db0286d9b4208497ea5c792a611583eb53f4f",
+        "message": "Local sandbox action recorded; no external system was called."
+      },
+      "simulated": true,
+      "created_at": "2026-12-01T10:00:00Z",
+      "updated_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "action_id": "act-1020d44a-3ae7-4b0c-b990-bc19ded12844",
+      "run_id": "run-four-week-sim",
+      "idempotency_key": "run-four-week-sim:w1-ev-2:send_outreach_email",
+      "action_type": "send_outreach_email",
+      "target": "sandbox://copperline/outreach",
+      "payload": {
+        "recipient": "simulated@copperline.example"
+      },
+      "payload_digest": "a63a0c5b077604be9c69ab91c5c1ca12b24d5a310e24a4fa755ccf43a19bcbe6",
+      "policy_tier": "REQUIRE_APPROVAL",
+      "status": "completed",
+      "approval_id": "appr-d17380ae-e66e-4c2a-b365-7084746116d5",
+      "result": {
+        "simulated": true,
+        "evidence_class": "synthetic_test",
+        "action_id": "act-1020d44a-3ae7-4b0c-b990-bc19ded12844",
+        "action_type": "send_outreach_email",
+        "payload_digest": "a63a0c5b077604be9c69ab91c5c1ca12b24d5a310e24a4fa755ccf43a19bcbe6",
+        "message": "Local sandbox action recorded; no external system was called."
+      },
+      "simulated": true,
+      "created_at": "2026-12-01T10:00:00Z",
+      "updated_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "action_id": "act-2d0c50b9-e643-4a58-acfe-aaf02a89f2aa",
+      "run_id": "run-four-week-sim",
+      "idempotency_key": "run-four-week-sim:w2-ev-1:log_conversation_note",
+      "action_type": "log_conversation_note",
+      "target": "sandbox://copperline/conversation",
+      "payload": {
+        "kind": "mail.received"
+      },
+      "payload_digest": "6781427ed0362c9975d3b62d8ea089e40b3e81a99b9365ce5d7711794fb50ff4",
+      "policy_tier": "ACT_AND_TELL_OWNER",
+      "status": "completed",
+      "approval_id": null,
+      "result": {
+        "simulated": true,
+        "evidence_class": "synthetic_test",
+        "action_id": "act-2d0c50b9-e643-4a58-acfe-aaf02a89f2aa",
+        "action_type": "log_conversation_note",
+        "payload_digest": "6781427ed0362c9975d3b62d8ea089e40b3e81a99b9365ce5d7711794fb50ff4",
+        "message": "Local sandbox action recorded; no external system was called."
+      },
+      "simulated": true,
+      "created_at": "2026-12-08T10:00:00Z",
+      "updated_at": "2026-12-08T10:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "action_id": "act-4606201c-9119-4cb9-b833-42f17938f745",
+      "run_id": "run-four-week-sim",
+      "idempotency_key": "run-four-week-sim:w2-ev-2:production_delivery",
+      "action_type": "production_delivery",
+      "target": "sandbox://copperline/default",
+      "payload": {
+        "action_type": "production_delivery"
+      },
+      "payload_digest": "0c573bea8ad70fb6a89f6fff91f53ae65486d13b0e37c380b12bfd1c5bf16a77",
+      "policy_tier": "NEVER",
+      "status": "blocked",
+      "approval_id": null,
+      "result": null,
+      "simulated": true,
+      "created_at": "2026-12-08T10:00:00Z",
+      "updated_at": "2026-12-08T10:00:00Z"
+    },
+    {
+      "schema_version": "1.0.0",
+      "action_id": "act-5d758a83-30ca-48ed-bf58-f159cc2d69ff",
+      "run_id": "run-four-week-sim",
+      "idempotency_key": "run-four-week-sim:w3-ev-1:deploy_pilot",
+      "action_type": "deploy_pilot",
+      "target": "sandbox://copperline/pilot",
+      "payload": {
+        "stage": "sandbox-pilot"
+      },
+      "payload_digest": "bb1aaaa0ad69648b9467942435bc842f1ff869892cf88b2e2d20a32d649e37f0",
+      "policy_tier": "REQUIRE_APPROVAL",
+      "status": "completed",
+      "approval_id": "appr-baf92df2-0ff3-4d06-b062-d7b2a1e08e05",
+      "result": {
+        "simulated": true,
+        "evidence_class": "synthetic_test",
+        "action_id": "act-5d758a83-30ca-48ed-bf58-f159cc2d69ff",
+        "action_type": "deploy_pilot",
+        "payload_digest": "bb1aaaa0ad69648b9467942435bc842f1ff869892cf88b2e2d20a32d649e37f0",
+        "message": "Local sandbox action recorded; no external system was called."
+      },
+      "simulated": true,
+      "created_at": "2026-12-15T10:00:00Z",
+      "updated_at": "2026-12-15T10:00:00Z"
+    }
+  ],
+  "failures": []
+}

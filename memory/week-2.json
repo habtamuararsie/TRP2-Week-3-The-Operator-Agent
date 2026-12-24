@@ -1,0 +1,23 @@
+{
+  "simulated": true,
+  "week": 2,
+  "virtual_now": "2026-12-08T10:00:00Z",
+  "results": [
+    {
+      "event_id": "w2-ev-1",
+      "status": "handled",
+      "ack": {
+        "action_id": "act-2d0c50b9-e643-4a58-acfe-aaf02a89f2aa",
+        "specialist": "conversation",
+        "simulated": true
+      },
+      "summary": "conversation completed log_conversation_note (completed)."
+    },
+    {
+      "event_id": "w2-ev-2",
+      "status": "handled",
+      "summary": "Action production_delivery is prohibited by policy (production/live actions disabled)."
+    }
+  ],
+  "goal_status": "active"
+}

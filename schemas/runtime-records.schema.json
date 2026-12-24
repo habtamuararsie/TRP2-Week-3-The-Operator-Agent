@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "copperline.runtime-records.v1",
+  "title": "Copperline local runtime records",
+  "description": "Additive implementation records. This file does not amend the proposed architecture baseline.",
+  "$defs": {
+    "runRecord": {
+      "type": "object",
+      "required": ["schema_version", "run_id", "event_id", "status", "revision", "created_at", "updated_at"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" },
+        "run_id": { "type": "string", "minLength": 1 },
+        "event_id": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["running", "waiting", "completed", "blocked", "failed", "unknown_outcome"] },
+        "revision": { "type": "integer", "minimum": 1 },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "checkpointRecord": {
+      "type": "object",
+      "required": ["schema_version", "run_id", "sequence", "state", "created_at", "token_usage"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" },
+        "run_id": { "type": "string", "minLength": 1 },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "state": { "type": "object" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "token_usage": { "enum": ["unknown", "measured"] },
+        "input_tokens": { "type": "integer", "minimum": 0 },
+        "output_tokens": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "actionJournalRecord": {
+      "type": "object",
+      "required": ["schema_version", "action_id", "run_id", "idempotency_key", "status", "delivery_observation", "reconciliation_outcome", "reconciliation_evidence_ref", "reconciliation_authority", "payload", "created_at", "updated_at"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" },
+        "action_id": { "type": "string", "minLength": 1 },
+        "run_id": { "type": "string", "minLength": 1 },
+        "idempotency_key": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["started", "completed", "failed", "unknown_outcome"] },
+        "delivery_observation": { "enum": ["not_observed", "accepted", "processing", "completed", "failed", "unknown"] },
+        "reconciliation_outcome": { "enum": ["unreconciled", "performed", "not_performed", "unknown"] },
+        "reconciliation_evidence_ref": { "type": ["string", "null"] },
+        "reconciliation_authority": { "enum": ["unknown", "authoritative"] },
+        "payload": { "type": "object" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "runtimeGoalRecord": {
+      "type": "object",
+      "required": ["schema_version", "goal_id", "version", "owner_id", "objective", "success_measure", "target_value", "status", "source_ref", "created_at", "updated_at"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" },
+        "goal_id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "owner_id": { "type": ["string", "null"] },
+        "objective": { "type": "string", "minLength": 1 },
+        "success_measure": { "type": "object", "required": ["text"], "properties": { "text": { "type": "string", "minLength": 1 } }, "additionalProperties": false },
+        "target_value": { "type": ["number", "null"] },
+        "current_value": { "type": ["number", "null"] },
+        "start_at": { "type": ["string", "null"], "format": "date-time" },
+        "deadline": { "type": ["string", "null"], "format": "date-time" },
+        "status": { "enum": ["needs_owner_input", "draft", "active", "paused", "at_risk", "completed", "cancelled"] },
+        "source_ref": { "type": "string", "minLength": 1 },
+        "evidence_refs": { "type": "array", "items": { "type": "string" } },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "runtimeRunRecord": {
+      "type": "object",
+      "required": ["schema_version", "run_id", "goal_id", "status", "revision", "state", "created_at", "updated_at"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" }, "run_id": { "type": "string", "minLength": 1 }, "goal_id": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["working", "recovering", "stopped", "completed", "blocked"] }, "revision": { "type": "integer", "minimum": 1 },
+        "state": { "type": "object" }, "created_at": { "type": "string", "format": "date-time" }, "updated_at": { "type": "string", "format": "date-time" }, "heartbeat_at": { "type": ["string", "null"], "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "specialistTaskRecord": {
+      "type": "object",
+      "required": ["schema_version", "task_id", "run_id", "event_id", "specialist", "status", "input", "created_at", "updated_at"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" }, "task_id": { "type": "string", "minLength": 1 }, "run_id": { "type": "string", "minLength": 1 }, "event_id": { "type": "string", "minLength": 1 },
+        "specialist": { "enum": ["lead", "research", "outreach", "conversation", "pilot_delivery"] },
+        "status": { "enum": ["queued", "running", "waiting_approval", "completed", "blocked", "failed"] },
+        "input": { "type": "object" }, "output": { "type": ["object", "null"] }, "attempt_count": { "type": "integer", "minimum": 0 },
+        "created_at": { "type": "string", "format": "date-time" }, "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "runtimeDecisionRecord": {
+      "type": "object",
+      "required": ["schema_version", "decision_id", "run_id", "decision_type", "outcome", "reason", "evidence_refs", "created_at"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" }, "decision_id": { "type": "string", "minLength": 1 }, "run_id": { "type": "string", "minLength": 1 },
+        "event_id": { "type": ["string", "null"] }, "action_id": { "type": ["string", "null"] }, "decision_type": { "type": "string", "minLength": 1 },
+        "outcome": { "type": "string", "minLength": 1 }, "reason": { "type": "string", "minLength": 1 }, "evidence_refs": { "type": "array", "items": { "type": "string" } }, "created_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "runtimeApprovalRecord": {
+      "type": "object",
+      "required": ["schema_version", "approval_id", "action_id", "decision", "requested_at", "updated_at"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" }, "approval_id": { "type": "string", "minLength": 1 }, "action_id": { "type": "string", "minLength": 1 },
+        "decision": { "enum": ["pending", "approved", "rejected"] }, "approver_id": { "type": ["string", "null"] }, "reason": { "type": ["string", "null"] },
+        "requested_at": { "type": "string", "format": "date-time" }, "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "outboxActionRecord": {
+      "type": "object",
+      "required": ["schema_version", "action_id", "run_id", "idempotency_key", "action_type", "target", "payload", "payload_digest", "policy_tier", "status", "simulated", "created_at", "updated_at"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" }, "action_id": { "type": "string", "minLength": 1 }, "run_id": { "type": "string", "minLength": 1 }, "idempotency_key": { "type": "string", "minLength": 1 },
+        "action_type": { "type": "string", "minLength": 1 }, "target": { "type": "string", "minLength": 1 }, "payload": { "type": "object" }, "payload_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "policy_tier": { "enum": ["ACT", "ACT_AND_NOTIFY", "ACT_AND_TELL_OWNER", "REQUIRE_APPROVAL", "WAIT_FOR_APPROVAL", "NEVER"] }, "status": { "enum": ["pending_approval", "ready", "executing", "completed", "blocked", "failed", "unknown_outcome"] },
+        "approval_id": { "type": ["string", "null"] }, "result": { "type": ["object", "null"] }, "simulated": { "type": "boolean" }, "created_at": { "type": "string", "format": "date-time" }, "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "runtimeFailureRecord": {
+      "type": "object",
+      "required": ["schema_version", "failure_id", "run_id", "failure_type", "message", "retryable", "created_at"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" }, "failure_id": { "type": "string", "minLength": 1 }, "run_id": { "type": "string", "minLength": 1 }, "task_id": { "type": ["string", "null"] }, "action_id": { "type": ["string", "null"] },
+        "failure_type": { "type": "string", "minLength": 1 }, "message": { "type": "string", "minLength": 1 }, "retryable": { "type": "boolean" }, "created_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "runtimeLeaseRecord": {
+      "type": "object",
+      "required": ["schema_version", "resource_id", "owner_id", "lease_until", "heartbeat_at", "revision"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" }, "resource_id": { "type": "string", "minLength": 1 }, "owner_id": { "type": "string", "minLength": 1 }, "lease_until": { "type": "string", "format": "date-time" }, "heartbeat_at": { "type": "string", "format": "date-time" }, "revision": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    }
+  }
+}
