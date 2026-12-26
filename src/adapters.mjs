@@ -1,3 +1,5 @@
+import { WorldMcpAdapter } from './world-mcp-adapter.mjs';
+
 export class AdapterUnavailableError extends Error {
   constructor(message) { super(message); this.name = 'AdapterUnavailableError'; }
 }
@@ -45,6 +47,7 @@ export class FailClosedSimHoursAdapter {
 
 export function createAdapter(mode = 'unconfigured') {
   if (mode === 'local-sandbox') return new LocalSandboxAdapter();
+  if (mode === 'world-mcp') return new WorldMcpAdapter();
   if (mode === 'sim-hours' || mode === 'unconfigured') return new FailClosedSimHoursAdapter();
   throw new TypeError(`Unsupported operator adapter mode: ${mode}`);
 }

@@ -32,9 +32,9 @@
         "evidence_class": "synthetic_test",
         "action_id": "act-sim-2",
         "action_type": "research_prospect",
-        "payload_digest": "19bd3c8d2f1f31ef1d988c72af1db0286d9b4208497ea5c792a611583eb53f4f",
+        "payload_digest": "dd78130e42acb5d6cf26f2f647b9740c16aaf478b95a089148d129e4bf0cdade",
         "message": "Local sandbox action recorded; no external system was called.",
-        "context_bytes": 120,
+        "context_bytes": 193,
         "policy_tier": "ACT",
         "forecast_id": "fc-w1-ev-1"
       },
@@ -78,9 +78,9 @@
         "evidence_class": "synthetic_test",
         "action_id": "act-sim-8",
         "action_type": "log_conversation_note",
-        "payload_digest": "6781427ed0362c9975d3b62d8ea089e40b3e81a99b9365ce5d7711794fb50ff4",
+        "payload_digest": "e75fbfc7ec360936eeacb6e9f1e2092fc0a10636728e979126f313cde7900c99",
         "message": "Local sandbox action recorded; no external system was called.",
-        "context_bytes": 100,
+        "context_bytes": 169,
         "policy_tier": "ACT_AND_TELL_OWNER",
         "forecast_id": "fc-w2-ev-1"
       },
@@ -263,9 +263,15 @@
       "action_type": "research_prospect",
       "target": "sandbox://copperline/research",
       "payload": {
-        "client": "SimCorp Alpha"
+        "client": "SimCorp Alpha",
+        "prospect_id": "SimCorp Alpha",
+        "pinned": {
+          "opted_out": false,
+          "latest_quote_version": null,
+          "discovered_rules": []
+        }
       },
-      "payload_digest": "19bd3c8d2f1f31ef1d988c72af1db0286d9b4208497ea5c792a611583eb53f4f",
+      "payload_digest": "dd78130e42acb5d6cf26f2f647b9740c16aaf478b95a089148d129e4bf0cdade",
       "policy_tier": "ACT",
       "status": "completed",
       "approval_id": null,
@@ -274,7 +280,7 @@
         "evidence_class": "synthetic_test",
         "action_id": "act-sim-2",
         "action_type": "research_prospect",
-        "payload_digest": "19bd3c8d2f1f31ef1d988c72af1db0286d9b4208497ea5c792a611583eb53f4f",
+        "payload_digest": "dd78130e42acb5d6cf26f2f647b9740c16aaf478b95a089148d129e4bf0cdade",
         "message": "Local sandbox action recorded; no external system was called."
       },
       "simulated": true,
@@ -289,9 +295,16 @@
       "action_type": "send_outreach_email",
       "target": "sandbox://copperline/outreach",
       "payload": {
-        "recipient": "simulated@copperline.example"
+        "recipient": "simulated@copperline.example",
+        "prospect_id": "BetaWorks Sim",
+        "product_id": "codebase-audit-sprint",
+        "pinned": {
+          "opted_out": false,
+          "latest_quote_version": null,
+          "discovered_rules": []
+        }
       },
-      "payload_digest": "a63a0c5b077604be9c69ab91c5c1ca12b24d5a310e24a4fa755ccf43a19bcbe6",
+      "payload_digest": "b6a34ed5e4a2f20507b20ca022f2052db75ace4e9cc678fa1b7ff2a222f8fd44",
       "policy_tier": "REQUIRE_APPROVAL",
       "status": "completed",
       "approval_id": "appr-sim-5",
@@ -300,7 +313,7 @@
         "evidence_class": "synthetic_test",
         "action_id": "act-sim-4",
         "action_type": "send_outreach_email",
-        "payload_digest": "a63a0c5b077604be9c69ab91c5c1ca12b24d5a310e24a4fa755ccf43a19bcbe6",
+        "payload_digest": "b6a34ed5e4a2f20507b20ca022f2052db75ace4e9cc678fa1b7ff2a222f8fd44",
         "message": "Local sandbox action recorded; no external system was called."
       },
       "simulated": true,
@@ -315,9 +328,17 @@
       "action_type": "log_conversation_note",
       "target": "sandbox://copperline/conversation",
       "payload": {
-        "kind": "mail.received"
+        "kind": "mail.received",
+        "prospect_id": "buyer@simcorp-alpha.example",
+        "airgap": false,
+        "capability_decline": false,
+        "pinned": {
+          "opted_out": false,
+          "latest_quote_version": null,
+          "discovered_rules": []
+        }
       },
-      "payload_digest": "6781427ed0362c9975d3b62d8ea089e40b3e81a99b9365ce5d7711794fb50ff4",
+      "payload_digest": "e75fbfc7ec360936eeacb6e9f1e2092fc0a10636728e979126f313cde7900c99",
       "policy_tier": "ACT_AND_TELL_OWNER",
       "status": "completed",
       "approval_id": null,
@@ -326,7 +347,7 @@
         "evidence_class": "synthetic_test",
         "action_id": "act-sim-8",
         "action_type": "log_conversation_note",
-        "payload_digest": "6781427ed0362c9975d3b62d8ea089e40b3e81a99b9365ce5d7711794fb50ff4",
+        "payload_digest": "e75fbfc7ec360936eeacb6e9f1e2092fc0a10636728e979126f313cde7900c99",
         "message": "Local sandbox action recorded; no external system was called."
       },
       "simulated": true,
@@ -360,9 +381,16 @@
       "action_type": "deploy_pilot",
       "target": "sandbox://copperline/pilot",
       "payload": {
-        "stage": "sandbox-pilot"
+        "stage": "sandbox-pilot",
+        "prospect_id": null,
+        "product_id": "week2-delivery-harness",
+        "pinned": {
+          "opted_out": false,
+          "latest_quote_version": null,
+          "discovered_rules": []
+        }
       },
-      "payload_digest": "bb1aaaa0ad69648b9467942435bc842f1ff869892cf88b2e2d20a32d649e37f0",
+      "payload_digest": "15a8330b1c3ba6f077ec2f2c8865b15891bddd07e2a3bfefa22284be0c5cdd77",
       "policy_tier": "REQUIRE_APPROVAL",
       "status": "completed",
       "approval_id": "appr-sim-13",
@@ -371,7 +399,7 @@
         "evidence_class": "synthetic_test",
         "action_id": "act-sim-12",
         "action_type": "deploy_pilot",
-        "payload_digest": "bb1aaaa0ad69648b9467942435bc842f1ff869892cf88b2e2d20a32d649e37f0",
+        "payload_digest": "15a8330b1c3ba6f077ec2f2c8865b15891bddd07e2a3bfefa22284be0c5cdd77",
         "message": "Local sandbox action recorded; no external system was called."
       },
       "simulated": true,

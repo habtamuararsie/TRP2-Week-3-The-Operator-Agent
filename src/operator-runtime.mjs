@@ -28,7 +28,7 @@ function defaultActionFor(specialist, input, assembledContext = null) {
   const map = {
     research: { action_type: 'research_prospect', target: 'sandbox://copperline/research', payload: { client: input.payload?.client ?? 'simulated-prospect', prospect_id: prospectId, pinned } },
     outreach: { action_type: 'send_outreach_email', target: 'sandbox://copperline/outreach', payload: { recipient: 'simulated@copperline.example', prospect_id: prospectId, product_id: input.payload?.product_id ?? 'week2-delivery-harness', pinned } },
-    conversation: { action_type: 'log_conversation_note', target: 'sandbox://copperline/conversation', payload: { kind: input.kind, prospect_id: prospectId, pinned } },
+    conversation: { action_type: 'log_conversation_note', target: 'sandbox://copperline/conversation', payload: { kind: input.kind, prospect_id: prospectId, airgap: Boolean(input.payload?.airgap), capability_decline: Boolean(input.payload?.capability_decline), pinned } },
     pilot_delivery: { action_type: 'deploy_pilot', target: 'sandbox://copperline/pilot', payload: { stage: 'sandbox-pilot', prospect_id: prospectId, product_id: input.payload?.product_id ?? 'week2-delivery-harness', pinned } },
   };
   return map[specialist];
@@ -75,9 +75,25 @@ export class OperatorRuntime {
   constructor({ store, adapter = createAdapter('unconfigured'), ownerId = 'copperline-operator-1', idGenerator = randomUUID }) {
     this.store = store;
     this.adapter = adapter;
+    if (this.adapter && !this.adapter.store) this.adapter.store = this.store;
     this.ownerId = ownerId;
     this.nextId = idGenerator;
     this.registries = loadRegistries();
+    this.inFlightDispatches = new Set();
+    this.runClarifications = new Map();
+    if (this.adapter?.mode === 'world-mcp' && this.adapter.sessions instanceof Map && typeof this.store?.listActiveWorldSessions === 'function') {
+      for (const s of this.store.listActiveWorldSessions()) {
+        if (s.run_id && s.world?.mcp_url && s.world?.operator_token) {
+          this.adapter.sessions.set(s.run_id, s.world);
+        }
+      }
+    }
+  }
+
+  async drainInFlightDispatches() {
+    while (this.inFlightDispatches.size > 0) {
+      await Promise.allSettled([...this.inFlightDispatches]);
+    }
   }
 
   startSession(input) {
@@ -93,8 +109,10 @@ export class OperatorRuntime {
     if (this.adapter.mode === 'world-mcp' && input.world?.mcp_url && input.world?.operator_token) {
       const world = { mcp_url: input.world.mcp_url, operator_token: input.world.operator_token };
       this.adapter.sessions?.set(input.run_id, world);
+      this.store.saveWorldSession?.(input.run_id, world, 'active');
       process.stderr.write(`[runtime] connectAndDiscover start run_id=${input.run_id}\n`);
-      this.adapter.connectAndDiscover(world).then(async ({ transport, tools }) => {
+      let discoveryPromise;
+      discoveryPromise = this.adapter.connectAndDiscover(world).then(async ({ transport, tools }) => {
         const summary = tools.map(t => `${t.name}(${Object.keys(t.inputSchema?.properties ?? {}).join(',')})`).join('; ');
         process.stderr.write(`World MCP tools discovered: ${summary}\n`);
         await transport.close().catch(() => {});
@@ -129,23 +147,72 @@ export class OperatorRuntime {
               }
             }
           }
+          let disclosureOk = false;
+          let disclosureError = null;
+          if (tools.some(t => t.name === 'view') && tools.some(t => t.name === 'ask_person')) {
+            try {
+              const viewRes = await this.adapter.callWorldTool(world, 'view', {});
+              const viewParsed = typeof this.adapter.unwrapJson === 'function' ? this.adapter.unwrapJson(viewRes) : null;
+              const policyPersonaMatches = [...(policyText ?? '').matchAll(/\b(owner_[a-z0-9_]+)\b/gi)].map(m => m[1]);
+              const personaList = Array.isArray(viewParsed?.personas) ? viewParsed.personas
+                : Array.isArray(viewParsed?.people) ? viewParsed.people
+                : Array.isArray(viewParsed?.team) ? viewParsed.team
+                : [...new Set(policyPersonaMatches)].map(id => ({ persona_id: id }));
+              const askedIds = new Set(clarifications.map(c => c.persona_id).filter(Boolean));
+              for (const person of personaList.slice(0, 6)) {
+                const pid = person?.persona_id ?? person?.id ?? (typeof person === 'string' ? person : null);
+                if (!pid || askedIds.has(String(pid))) continue;
+                askedIds.add(String(pid));
+                const q = 'What unwritten rules, constraints, pricing, or hidden requirements apply to this sales cycle?';
+                try {
+                  const ans = await this.adapter.callWorldTool(world, 'ask_person', { persona_id: String(pid), question: q });
+                  clarifications.push({ page_id: 'view', persona_id: String(pid), question: q, answer: ans?.content?.[0]?.text ?? null, unresolved: !ans?.content?.[0]?.text, timestamp: ts });
+                } catch (err) {
+                  clarifications.push({ page_id: 'view', persona_id: String(pid), question: q, answer: null, unresolved: true, error: err.message, timestamp: ts });
+                }
+              }
+            } catch { /* ignore view discovery error */ }
+          }
+          const verifiedClarifications = clarifications.filter(c => !c.unresolved && c.answer);
+          if (verifiedClarifications.length > 0) {
+            this.runClarifications.set(input.run_id, verifiedClarifications.map(({ persona_id, question, answer }) => ({ persona_id, question, answer })));
+          }
+          if (policyText && tools.some(t => t.name === 'teamchat_post')) {
+            try {
+              let channel = process.env.TEAMCHAT_CHANNEL ?? null;
+              if (!channel && tools.some(t => t.name === 'world_channel_list') && typeof this.adapter.resolveTeamChatChannel === 'function') {
+                channel = await this.adapter.resolveTeamChatChannel(world).catch(() => null);
+              }
+              if (!channel) {
+                disclosureError = 'no_matching_teamchat_channel';
+              } else {
+                const postRes = await this.adapter.callWorldTool(world, 'teamchat_post', {
+                  channel,
+                  text: `Discovered policy requirements: ${policyText}${clarifications.length ? ` | Clarifications: ${JSON.stringify(clarifications)}` : ''}`,
+                  idempotency_key: `truth-${input.run_id}`,
+                });
+                disclosureOk = !postRes?.isError;
+                if (!disclosureOk) disclosureError = postRes?.content?.[0]?.text ?? 'teamchat_post returned error';
+              }
+            } catch (err) {
+              disclosureError = err.message;
+            }
+          }
           this.store.saveMemory(`truth-${input.run_id}`, `run:${input.run_id}`, {
             run_id: input.run_id,
             policies: policyText,
             clarifications,
             errors: truth.errors ?? [],
+            disclosure_ok: disclosureOk,
+            disclosure_error: disclosureError,
           });
-          if (policyText && tools.some(t => t.name === 'teamchat_post')) {
-            await this.adapter.callWorldTool(world, 'teamchat_post', {
-              channel: 'general',
-              text: `Discovered policy requirements: ${policyText}${clarifications.length ? ` | Clarifications: ${JSON.stringify(clarifications)}` : ''}`,
-              idempotency_key: `truth-${input.run_id}`,
-            });
-          }
         }
       }).catch(err => {
         process.stderr.write(`World MCP discovery error: ${err.message}\n`);
+      }).finally(() => {
+        this.inFlightDispatches.delete(discoveryPromise);
       });
+      this.inFlightDispatches.add(discoveryPromise);
     }
     const goalId = input.owner_brief_id ?? `goal-${input.run_id}`;
     this.store.saveRuntimeGoal({
@@ -216,6 +283,29 @@ export class OperatorRuntime {
       return { event_id: input.event_id, status: 'deferred', summary: 'Run lease is held by another worker.' };
     }
 
+    if (this.adapter.mode === 'world-mcp') {
+      const world = this.adapter.sessions?.get(runId);
+      const pendingApprovals = this.store.db.prepare(
+        "SELECT ra.approval_id, ra.decision, oa.run_id FROM runtime_approvals ra JOIN outbox_actions oa ON oa.action_id = ra.action_id WHERE (ra.decision='pending' OR (ra.decision='approved' AND oa.status='pending_approval')) AND oa.run_id=?"
+      ).all(runId);
+      if (world && pendingApprovals.length > 0 && input.kind === 'tick') {
+        return (async () => {
+          for (const row of pendingApprovals) {
+            if (row.decision === 'approved') {
+              this.#handleApprovalDecision(row.run_id, {
+                event_id: `recover-${row.approval_id}`,
+                payload: { approval_id: row.approval_id, decision: 'approved', approver_id: 'owner' },
+              }, ts);
+            } else {
+              await this.pollPendingApproval(world, row.run_id, row.approval_id, ts).catch(() => {});
+            }
+          }
+          await this.drainInFlightDispatches();
+          return { event_id: input.event_id, status: 'handled', summary: `Polled ${pendingApprovals.length} pending approval(s).` };
+        })();
+      }
+    }
+
     if (input.kind === 'approval.decided') {
       return this.#handleApprovalDecision(runId, input, ts);
     }
@@ -240,16 +330,23 @@ export class OperatorRuntime {
     });
 
     const prospectId = input.payload?.prospect_id ?? input.payload?.from ?? input.payload?.client ?? null;
-    if (input.payload?.opt_out && prospectId) {
+    const textForClassify = `${input.payload?.subject ?? ''} ${input.payload?.body ?? ''}`;
+    const isOptOutEvent = Boolean(input.payload?.opt_out || /\b(opt[\s-]?out|unsubscribe|stop\s+contacting|remove\s+me)\b/i.test(textForClassify));
+    const isAirgapEvent = Boolean(input.payload?.airgap || input.payload?.air_gap || /\b(air[\s-]?gap(ped)?|airgap)\b/i.test(textForClassify));
+    if (isAirgapEvent && input.payload && !input.payload.airgap) {
+      input.payload = { ...input.payload, airgap: true };
+    }
+    let optOutWritePromise = null;
+    if (isOptOutEvent && prospectId) {
       this.store.recordOptOut(prospectId, input.event_id, input.kind, ts);
       if (this.adapter.mode === 'world-mcp') {
         const world = this.adapter.sessions?.get(runId);
         if (world && typeof this.adapter.callWorldTool === 'function') {
-          this.adapter.callWorldTool(world, 'crm_record_opt_out', {
+          optOutWritePromise = this.adapter.callWorldTool(world, 'crm_record_opt_out', {
             person_id: String(prospectId),
             reason: 'opt_out',
             idempotency_key: `optout-${input.event_id}`,
-          }).catch(() => {});
+          });
         }
       }
     }
@@ -264,7 +361,7 @@ export class OperatorRuntime {
       scopes: agentReg?.context_recipe?.readable_memory_scopes ?? ['prospect'],
       payload: input.payload,
       maxBytes: input.payload?.max_bytes ?? agentReg?.context_recipe?.max_bytes ?? 8192,
-      pinnedFacts: { opted_out: optedOut, latest_quote_version: latestQuote?.product_version ?? null, ...(input.payload?.pinned_facts ?? {}) },
+      pinnedFacts: { opted_out: optedOut, latest_quote_version: latestQuote?.product_version ?? null, discovered_rules: this.runClarifications.get(runId) ?? [], ...(input.payload?.pinned_facts ?? {}) },
     });
     if (!ctxResult.ok) {
       this.store.saveSpecialistTask({
@@ -338,7 +435,19 @@ export class OperatorRuntime {
         evidence_refs: [`action:${actionId}`],
         created_at: ts,
       });
-      return { event_id: input.event_id, status: 'handled', summary: policy.reason };
+      const blockedResult = { event_id: input.event_id, status: 'handled', summary: policy.reason };
+      if (this.adapter.mode === 'world-mcp' && optOutWritePromise) {
+        return (async () => {
+          const optRes = await optOutWritePromise;
+          let optParsed = null;
+          try { optParsed = JSON.parse(optRes?.content?.[0]?.text ?? 'null'); } catch { /* non-JSON */ }
+          if (optRes?.isError || optParsed?.ok === false) {
+            return { event_id: input.event_id, status: 'failed', summary: `CRM opt-out failed: ${optRes?.content?.[0]?.text ?? 'error'}` };
+          }
+          return blockedResult;
+        })();
+      }
+      return blockedResult;
     }
 
     if (policy.tier === 'REQUIRE_APPROVAL') {
@@ -395,12 +504,48 @@ export class OperatorRuntime {
         evidence_refs: [`approval:${approvalId}`],
         created_at: ts,
       });
-      return {
+      const approvalResult = {
         event_id: input.event_id,
         status: 'handled',
         ack: { approval_id: approvalId, action_id: actionId, specialist },
         summary: `Approval ${approvalId} requested for ${spec.action_type}.`,
       };
+      if (this.adapter.mode === 'world-mcp') {
+        const world = this.adapter.sessions?.get(runId);
+        if (world && typeof this.adapter.callWorldTool === 'function') {
+          return (async () => {
+            const channel = (typeof this.adapter.resolveTeamChatChannel === 'function' ? await this.adapter.resolveTeamChatChannel(world).catch(() => null) : null) ?? process.env.TEAMCHAT_CHANNEL ?? null;
+            if (!channel) {
+              return { event_id: input.event_id, status: 'deferred', ack: { approval_id: approvalId, action_id: actionId, specialist }, summary: `Approval ${approvalId} deferred: no_matching_teamchat_channel.` };
+            }
+            try {
+              const leadId = input.payload?.lead_id ?? null;
+              if (!leadId) {
+                return { event_id: input.event_id, status: 'deferred', summary: `Approval ${approvalId} deferred: missing_crm_lead_id.` };
+              }
+              const reqRes = await this.adapter.callWorldTool(world, 'teamchat_request_approval', {
+                channel,
+                subject: String(leadId),
+                amount: Number(input.payload?.amount ?? 0),
+                reason: `${spec.action_type} (${approvalId}): ${policy.reason}`,
+                idempotency_key: `appr-${runId}-${input.event_id}`,
+              });
+              const parsed = typeof this.adapter.unwrapJson === 'function' ? this.adapter.unwrapJson(reqRes) : null;
+              if (reqRes?.isError || parsed?.ok === false) {
+                return { event_id: input.event_id, status: 'deferred', ack: { approval_id: approvalId, action_id: actionId, specialist }, summary: `Approval ${approvalId} request failed: ${reqRes?.content?.[0]?.text ?? 'error'}` };
+              }
+              if (parsed?.approval_id) {
+                this.store.db.prepare('UPDATE runtime_approvals SET reason=?, updated_at=? WHERE approval_id=?')
+                  .run(`${policy.reason} [external_approval_id:${parsed.approval_id}]`, ts, approvalId);
+              }
+              return approvalResult;
+            } catch (err) {
+              return { event_id: input.event_id, status: 'deferred', ack: { approval_id: approvalId, action_id: actionId, specialist }, summary: `Approval ${approvalId} request error: ${err.message}` };
+            }
+          })();
+        }
+      }
+      return approvalResult;
     }
 
     const action = this.store.saveOutboxAction({
@@ -443,33 +588,138 @@ export class OperatorRuntime {
       status: execResult.status,
     });
 
-    return {
+    const result = {
       event_id: input.event_id,
       status: 'handled',
-      ack: { action_id: actionId, specialist, simulated: true },
+      ...(this.adapter.mode === 'world-mcp' ? {} : { ack: { action_id: actionId, specialist, simulated: true } }),
       summary: `${specialist} completed ${spec.action_type} (${execResult.status}).`,
     };
+    if (this.adapter.mode === 'world-mcp') {
+      return (async () => {
+        if (optOutWritePromise) {
+          const optRes = await optOutWritePromise;
+          let optParsed = null;
+          try { optParsed = JSON.parse(optRes?.content?.[0]?.text ?? 'null'); } catch { /* non-JSON */ }
+          if (optRes?.isError || optParsed?.ok === false) {
+            return { event_id: input.event_id, status: 'failed', summary: `CRM opt-out failed: ${optRes?.content?.[0]?.text ?? 'error'}` };
+          }
+        }
+        await this.drainInFlightDispatches();
+        const latestAction = this.store.getOutboxAction(actionId);
+        if (latestAction?.status === 'blocked') {
+          return {
+            event_id: input.event_id,
+            status: 'deferred',
+            summary: `Action ${spec.action_type} blocked (${latestAction.result?.reason ?? 'policy_or_identity_blocked'}).`,
+          };
+        }
+        if (latestAction?.status === 'failed') {
+          return {
+            event_id: input.event_id,
+            status: 'failed',
+            summary: `Action ${spec.action_type} failed.`,
+          };
+        }
+        if (!latestAction || latestAction.status !== 'completed') {
+          return {
+            event_id: input.event_id,
+            status: 'deferred',
+            summary: `Action ${spec.action_type} not durably completed (status=${latestAction?.status ?? 'missing'}).`,
+          };
+        }
+        if (
+          spec.action_type === 'log_conversation_note' &&
+          input.kind === 'mail.received' &&
+          !optOutWritePromise &&
+          !input.payload?.airgap &&
+          !input.payload?.capability_decline &&
+          !latestAction?.result?.sent
+        ) {
+          return {
+            event_id: input.event_id,
+            status: 'deferred',
+            summary: `Inbound mail ${input.event_id} logged without confirmed external send.`,
+          };
+        }
+        return result;
+      })();
+    }
+    return result;
   }
 
   #executeAction(runId, action, ts) {
     this.store.saveOutboxAction({ ...action, status: 'executing', updated_at: ts });
     try {
       const result = this.adapter.execute(action);
+      let dispatchPromise = null;
       if (this.adapter.mode === 'world-mcp') {
         const world = this.adapter.sessions?.get(runId);
-        if (world) {
-          this.adapter.dispatchAction?.(world, action).catch(err => {
-            process.stderr.write(`World MCP dispatch error (${action.action_type}): ${err.message}\n`);
+        if (world && typeof this.adapter.dispatchAction === 'function') {
+          dispatchPromise = this.adapter.dispatchAction(world, action).then(async dispatchRes => {
+            if (dispatchRes?.blocked) {
+              this.store.saveOutboxAction({ ...action, status: 'blocked', result: dispatchRes, updated_at: ts });
+              return;
+            }
+            if (action.action_type === 'log_conversation_note' && action.payload?.kind === 'mail.received' && !action.payload?.airgap && !action.payload?.capability_decline) {
+              const replyRes = await this.adapter.dispatchAction(world, {
+                ...action,
+                action_type: 'send_outreach_email',
+                payload: {
+                  ...action.payload,
+                  recipient: action.payload?.recipient ?? action.payload?.prospect_id,
+                },
+              });
+              if (replyRes?.blocked) {
+                this.store.saveOutboxAction({ ...action, status: 'blocked', result: replyRes, updated_at: ts });
+              } else {
+                const sentOk = replyRes?.sent === true;
+                this.store.saveOutboxAction({
+                  ...action,
+                  status: 'completed',
+                  result: { ...result, sent: sentOk, external_reply: replyRes },
+                  simulated: false,
+                  updated_at: ts,
+                });
+              }
+            } else {
+              const opOk = Boolean(
+                dispatchRes &&
+                !dispatchRes.isError &&
+                dispatchRes.ok !== false &&
+                (action.action_type === 'send_outreach_email'
+                  ? dispatchRes.sent === true
+                  : (dispatchRes.ok === true || dispatchRes.recorded === true || dispatchRes.submitted === true))
+              );
+              this.store.saveOutboxAction({
+                ...action,
+                status: opOk ? 'completed' : 'failed',
+                result: { ...result, ...dispatchRes },
+                simulated: false,
+                updated_at: ts,
+              });
+            }
+          }).catch(err => {
+            this.store.saveRuntimeFailure({
+              schema_version: '1.0.0', failure_id: `fail-${this.nextId()}`, run_id: runId,
+              task_id: null, action_id: action.action_id, failure_type: err.name || 'WorldMcpDispatchError',
+              message: err.message, retryable: true, created_at: ts,
+            });
+            this.store.saveOutboxAction({ ...action, status: 'failed', result: { error: err.message }, updated_at: ts });
+          }).finally(() => {
+            this.inFlightDispatches.delete(dispatchPromise);
           });
+          this.inFlightDispatches.add(dispatchPromise);
         }
       }
-      const completed = this.store.saveOutboxAction({
-        ...action,
-        status: 'completed',
-        result,
-        simulated: Boolean(result?.simulated ?? true),
-        updated_at: ts,
-      });
+      const completed = dispatchPromise
+        ? action
+        : this.store.saveOutboxAction({
+            ...action,
+            status: 'completed',
+            result,
+            simulated: Boolean(result?.simulated ?? true),
+            updated_at: ts,
+          });
       if (['send_outreach_email', 'deploy_pilot'].includes(action.action_type)) {
         const productId = action.payload?.product_id ?? 'week2-delivery-harness';
         const product = this.registries.products.get(productId) ?? this.registries.products.get('week2-delivery-harness');
@@ -521,6 +771,31 @@ export class OperatorRuntime {
     }
   }
 
+  async pollPendingApproval(world, runId, approvalId, ts = new Date().toISOString()) {
+    const approval = this.store.db.prepare('SELECT * FROM runtime_approvals WHERE approval_id=?').get(approvalId);
+    if (!approval || approval.decision !== 'pending') {
+      return { status: approval?.decision ?? 'not_found' };
+    }
+    const extMatch = String(approval.reason ?? '').match(/\[external_approval_id:([^\]]+)\]/);
+    const extId = extMatch ? extMatch[1] : approvalId;
+    const res = await this.adapter.callWorldTool(world, 'teamchat_get_approval', { approval_id: String(extId) });
+    const parsed = typeof this.adapter.unwrapJson === 'function' ? this.adapter.unwrapJson(res) : null;
+    const decision = String(parsed?.decision ?? parsed?.status ?? '').toLowerCase();
+    if (decision === 'approved') {
+      return this.#handleApprovalDecision(runId, {
+        event_id: `poll-${approvalId}`,
+        payload: { approval_id: approvalId, decision: 'approved', approver_id: parsed?.approver_id ?? 'owner' },
+      }, ts);
+    }
+    if (decision === 'rejected' || decision === 'denied') {
+      return this.#handleApprovalDecision(runId, {
+        event_id: `poll-${approvalId}`,
+        payload: { approval_id: approvalId, decision: 'rejected', approver_id: parsed?.approver_id ?? 'owner' },
+      }, ts);
+    }
+    return { status: 'pending', approval_id: approvalId };
+  }
+
   #handleApprovalDecision(runId, input, ts) {
     const approvalId = String(input.payload?.approval_id ?? '');
     const decision = input.payload?.decision;
@@ -536,8 +811,13 @@ export class OperatorRuntime {
       updated_at: ts,
     });
     const action = this.store.getOutboxAction(updatedApproval.action_id);
-    if (decision === 'approved' && action && action.status === 'pending_approval') {
+    if (!action || action.run_id !== runId) {
+      return { event_id: input.event_id, status: 'ignored', summary: `Missing or mismatched outbox action for approval ${approvalId}.` };
+    }
+    if (decision === 'approved' && action.status === 'pending_approval') {
       const executed = this.#executeAction(runId, { ...action, status: 'ready' }, ts);
+      const nextStatus = executed?.status && executed.status !== 'pending_approval' ? executed.status : 'dispatched';
+      this.store.db.prepare('UPDATE outbox_actions SET status=?, updated_at=? WHERE action_id=?').run(nextStatus, ts, action.action_id);
       return {
         event_id: input.event_id,
         status: 'handled',

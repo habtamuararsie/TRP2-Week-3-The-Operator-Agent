@@ -1,4 +1,5 @@
 node_modules/
+.env
 operator-state.sqlite
 operator-state.sqlite-shm
 operator-state.sqlite-wal

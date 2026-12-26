@@ -100,3 +100,173 @@ test('status returns a valid idle state and reflects the stop switch', () => wit
   operator.stop({ stop_id: 'status-stop', reason: 'fixture', virtual_now: '2026-12-24T12:00:00Z' });
   assert.deepEqual(operator.status(), { state: 'stopped', in_flight: [] });
 }));
+
+test('new run_id starts cleanly after previous run stopped', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'operator-stop-next-'));
+  const path = join(dir, 'operator.sqlite');
+  let store = new SqliteStore(path);
+  let operator = new OperatorContract({ store, adapterMode: 'local-sandbox' });
+  try {
+    const r1 = operator.startSession(startInput('run-a'));
+    assert.equal(r1.accepted, true);
+    operator.stop({ stop_id: 'stop-a', reason: 'end of run a', virtual_now: '2026-12-25T10:00:00Z' });
+    assert.equal(operator.deliver(eventInput('ev-after-a')).status, 'ignored');
+
+    const r2 = operator.startSession(startInput('run-b'));
+    assert.equal(r2.accepted, true);
+    assert.equal(operator.deliver(eventInput('ev-in-b')).status, 'handled');
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('emergency shutdown blocks new runs and deliveries even after restart', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'operator-emergency-'));
+  const path = join(dir, 'operator.sqlite');
+  let store = new SqliteStore(path);
+  let operator = new OperatorContract({ store, adapterMode: 'local-sandbox' });
+  try {
+    store.emergencyStop('emerg-1');
+    store.close();
+    store = new SqliteStore(path);
+    operator = new OperatorContract({ store, adapterMode: 'local-sandbox' });
+    assert.equal(store.emergencyStopped(), true);
+    const r = operator.startSession(startInput('run-after-emerg'));
+    assert.equal(r.accepted, false);
+    assert.match(r.message, /emergency shutdown/);
+    assert.equal(operator.deliver(eventInput('ev-after-emerg')).status, 'ignored');
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('explicit abandonOperatorRun recovers stale working run while preserving history and active/emergency guards', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'copperline-abandon-'));
+  const path = join(dir, 'state.sqlite');
+  const store = new SqliteStore(path);
+  try {
+    const operator = new OperatorContract({ store, adapterMode: 'local-sandbox' });
+    const s1 = operator.startSession(startInput('run-stale-1'));
+    assert.equal(s1.accepted, true);
+    const ev1 = operator.deliver(eventInput('ev-stale-1'));
+    assert.ok(ev1.status !== 'ignored');
+
+    // Concurrent/new start_session must be rejected without auto-abandoning active run
+    const s2 = operator.startSession(startInput('run-concurrent-2'));
+    assert.equal(s2.accepted, false);
+    assert.match(s2.message, /Another operator run is already open/);
+    assert.equal(store.operatorRun('run-stale-1').state, 'working');
+
+    // Explicit owner-authorized recovery transitions stale run to abandoned and writes durable audit event
+    const rec = store.abandonOperatorRun('run-stale-1', 'owner_authorized_stale_recovery');
+    assert.equal(rec.abandoned, true);
+    assert.equal(rec.previous_state, 'working');
+    assert.equal(rec.state, 'abandoned');
+    assert.ok(rec.abandoned_at);
+    assert.ok(rec.audit_event_id);
+    assert.equal(store.operatorRun('run-stale-1').state, 'abandoned');
+    assert.ok(store.db.prepare('SELECT response FROM operator_events WHERE event_id=?').get('ev-stale-1'));
+    const auditRow = store.db.prepare('SELECT response FROM operator_events WHERE event_id=?').get(rec.audit_event_id);
+    assert.ok(auditRow);
+    const auditParsed = JSON.parse(auditRow.response);
+    assert.equal(auditParsed.run_id, 'run-stale-1');
+    assert.equal(auditParsed.reason, 'owner_authorized_stale_recovery');
+    assert.equal(auditParsed.abandoned_at, rec.abandoned_at);
+
+    // Nonexistent or non-working runs cannot be abandoned
+    assert.equal(store.abandonOperatorRun('run-does-not-exist', 'nope').abandoned, false);
+    assert.equal(store.abandonOperatorRun('run-stale-1', 'again').abandoned, false);
+
+    // New run can now start
+    const s3 = operator.startSession(startInput('run-next-3'));
+    assert.equal(s3.accepted, true);
+
+    // Transaction failure rolls back both state transition and audit event
+    store.db.exec("CREATE TRIGGER fail_abandon_audit BEFORE INSERT ON operator_events WHEN NEW.event_id LIKE 'abandon-run-next-3-%' BEGIN SELECT RAISE(ABORT, 'simulated_audit_failure'); END;");
+    assert.throws(() => store.abandonOperatorRun('run-next-3', 'should_rollback'), /simulated_audit_failure/);
+    assert.equal(store.operatorRun('run-next-3').state, 'working');
+    assert.equal(store.db.prepare("SELECT COUNT(*) AS n FROM operator_events WHERE event_id LIKE 'abandon-run-next-3-%'").get().n, 0);
+    store.db.exec('DROP TRIGGER fail_abandon_audit');
+
+    // Emergency stop still blocks new runs even after abandoning
+    store.abandonOperatorRun('run-next-3', 'cleanup');
+    store.emergencyStop('emerg-abandon');
+    const s4 = operator.startSession(startInput('run-blocked-4'));
+    assert.equal(s4.accepted, false);
+    assert.match(s4.message, /emergency shutdown/);
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('run-scoped operator_events idempotency isolates runs while preserving within-run exactly-once', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'copperline-runscope-'));
+  const path = join(dir, 'state.sqlite');
+  const store = new SqliteStore(path);
+  try {
+    const operator = new OperatorContract({ store, adapterMode: 'local-sandbox' });
+    assert.equal(operator.startSession(startInput('run-scope-1')).accepted, true);
+    operator.stop({ stop_id: 'stop-scope-1' });
+    const ignored = operator.deliver(eventInput('p2-optout'));
+    assert.equal(ignored.status, 'ignored');
+
+    // New run with same event_id must NOT receive run-scope-1's cached ignored response
+    assert.equal(operator.startSession(startInput('run-scope-2')).accepted, true);
+    const r2First = operator.deliver(eventInput('p2-optout'));
+    assert.notEqual(r2First.status, 'ignored');
+
+    // Duplicate event_id within run-scope-2 returns its own cached response
+    const r2Dup = operator.deliver(eventInput('p2-optout'));
+    assert.deepEqual(r2Dup, r2First);
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('simultaneous deliver() calls for the same (run_id, event_id) deduplicate external market calls', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'copperline-concurrent-deliver-'));
+  const path = join(dir, 'state.sqlite');
+  const store = new SqliteStore(path);
+  try {
+    let releaseCrm;
+    let crmCalls = 0;
+    const operator = new OperatorContract({ store, adapterMode: 'unconfigured' });
+    operator.runtime.adapter = {
+      mode: 'world-mcp',
+      capabilities: { startSession: true, routeEvents: true, executeSimulatedActions: true, externalReads: true, externalWrites: true },
+      sessions: new Map([['run-conc-1', { mcp_url: 'http://mock', operator_token: 'tok' }]]),
+      startSession() {},
+      connectAndDiscover() { return Promise.resolve({ transport: { close: async () => {} }, tools: [] }); },
+      execute(action) { return { simulated: false, action_id: action.action_id }; },
+      callWorldTool() {
+        crmCalls += 1;
+        return new Promise(resolve => { releaseCrm = resolve; });
+      },
+    };
+    operator.startSession(startInput('run-conc-1'));
+
+    const ev = {
+      event_id: 'p2-optout',
+      kind: 'mail.received',
+      payload: { from: 'p2@example.com', opt_out: true, subject: 'Stop', body: 'Unsubscribe' },
+      virtual_now: '2026-12-26T10:00:00Z',
+    };
+    const pA = operator.deliver(ev);
+    const pB = operator.deliver(ev);
+    assert.equal(crmCalls, 1);
+
+    releaseCrm({ content: [{ type: 'text', text: JSON.stringify({ ok: true }) }] });
+    const [resA, resB] = await Promise.all([pA, pB]);
+    assert.deepEqual(resA, resB);
+    assert.equal(resA.status, 'handled');
+    assert.equal(crmCalls, 1);
+    assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM operator_events WHERE run_id=? AND event_id=?').get('run-conc-1', 'p2-optout').n, 1);
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

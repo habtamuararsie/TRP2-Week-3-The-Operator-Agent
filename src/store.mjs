@@ -56,7 +56,10 @@ export class SqliteStore {
         webhook_id TEXT PRIMARY KEY, body_sha256 TEXT NOT NULL, first_seen_at TEXT NOT NULL);
        CREATE TABLE IF NOT EXISTS operator_control(
         singleton INTEGER PRIMARY KEY CHECK(singleton=1), stopped INTEGER NOT NULL,
-        stop_id TEXT, updated_at TEXT NOT NULL);`,
+        stop_id TEXT, updated_at TEXT NOT NULL);
+       CREATE TABLE IF NOT EXISTS world_sessions(
+        run_id TEXT PRIMARY KEY, world_json TEXT NOT NULL, status TEXT NOT NULL,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL);`,
       `CREATE TABLE IF NOT EXISTS runtime_goals(
         goal_id TEXT PRIMARY KEY, status TEXT NOT NULL, updated_at TEXT NOT NULL, record TEXT NOT NULL);
        CREATE TABLE IF NOT EXISTS runtime_runs(
@@ -81,7 +84,21 @@ export class SqliteStore {
       `CREATE TABLE IF NOT EXISTS runtime_forecasts(
         forecast_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, specialist TEXT NOT NULL,
         expected_outcome TEXT NOT NULL, confidence REAL NOT NULL, actual_outcome TEXT,
-        brier_score REAL, created_at TEXT NOT NULL, scored_at TEXT);`
+        brier_score REAL, created_at TEXT NOT NULL, scored_at TEXT);`,
+      `CREATE TABLE IF NOT EXISTS prospect_opt_outs(
+        prospect_id TEXT PRIMARY KEY, event_id TEXT NOT NULL, source TEXT NOT NULL, opted_out_at TEXT NOT NULL);
+       CREATE TABLE IF NOT EXISTS quote_history(
+        quote_id TEXT PRIMARY KEY, prospect_id TEXT NOT NULL, product_id TEXT NOT NULL,
+        product_version TEXT NOT NULL, amount REAL NOT NULL, currency TEXT NOT NULL,
+        source TEXT NOT NULL, action_id TEXT, created_at TEXT NOT NULL);`,
+      `ALTER TABLE operator_control ADD COLUMN emergency_stopped INTEGER NOT NULL DEFAULT 0;`,
+      `CREATE TABLE IF NOT EXISTS operator_events_v7(
+        run_id TEXT NOT NULL, event_id TEXT NOT NULL, response TEXT NOT NULL, created_at TEXT NOT NULL,
+        PRIMARY KEY(run_id, event_id));
+       INSERT OR IGNORE INTO operator_events_v7(run_id, event_id, response, created_at)
+        SELECT 'legacy', event_id, response, created_at FROM operator_events;
+       DROP TABLE operator_events;
+       ALTER TABLE operator_events_v7 RENAME TO operator_events;`
     ];
     for (let i = 0; i < migrations.length; i++) {
       const version = i + 1;
@@ -104,12 +121,24 @@ export class SqliteStore {
     try {
       const prior = this.db.prepare('SELECT response FROM operator_runs WHERE run_id=?').get(runId);
       if (prior) { this.db.exec('COMMIT'); return parse(prior.response); }
-      const active = this.db.prepare("SELECT run_id FROM operator_runs WHERE state='working' LIMIT 1").get();
-      const result = active
+      const active = this.db.prepare("SELECT run_id, updated_at FROM operator_runs WHERE state='working' LIMIT 1").get();
+      const isFreshActive = active && (Date.now() - Date.parse(active.updated_at)) < 60000;
+      const result = isFreshActive
         ? { accepted: false, message: 'Another operator run is already open.' }
         : response;
-      if (result.accepted) this.db.prepare('INSERT INTO operator_runs(run_id,response,state,created_at,updated_at) VALUES(?,?,?,?,?)').run(runId,json(result),'working',time,time);
-      else this.db.prepare('INSERT INTO operator_runs(run_id,response,state,created_at,updated_at) VALUES(?,?,?,?,?)').run(runId,json(result),'idle',time,time);
+      if (this.emergencyStopped()) {
+        this.db.exec('COMMIT');
+        return { accepted: false, message: 'Operator is in emergency shutdown.' };
+      }
+      if (!isFreshActive && active) {
+        this.db.prepare("UPDATE operator_runs SET state='idle', updated_at=? WHERE state='working' AND run_id != ?").run(time, runId);
+      }
+      if (result.accepted) {
+        this.db.prepare('INSERT INTO operator_runs(run_id,response,state,created_at,updated_at) VALUES(?,?,?,?,?)').run(runId,json(result),'working',time,time);
+        this.db.prepare('INSERT INTO operator_control(singleton,stopped,stop_id,updated_at) VALUES(1,0,NULL,?) ON CONFLICT(singleton) DO UPDATE SET stopped=0,stop_id=NULL,updated_at=excluded.updated_at').run(time);
+      } else {
+        this.db.prepare('INSERT INTO operator_runs(run_id,response,state,created_at,updated_at) VALUES(?,?,?,?,?)').run(runId,json(result),'idle',time,time);
+      }
       this.db.exec('COMMIT');
       return result;
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
@@ -120,13 +149,73 @@ export class SqliteStore {
     return row ? { response: parse(row.response), state: row.state } : null;
   }
 
-  recordOperatorEvent(eventId, response) {
+  saveWorldSession(runId, world, status = 'active') {
+    if (!runId || !world?.mcp_url || !world?.operator_token) return;
+    const t = now();
+    this.db.prepare(
+      'INSERT INTO world_sessions(run_id,world_json,status,created_at,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(run_id) DO UPDATE SET world_json=excluded.world_json,status=excluded.status,updated_at=excluded.updated_at'
+    ).run(runId, json(world), status, t, t);
+  }
+
+  getWorldSession(runId) {
+    const row = this.db.prepare("SELECT world_json FROM world_sessions WHERE run_id=? AND status='active'").get(runId);
+    return row ? parse(row.world_json) : null;
+  }
+
+  listActiveWorldSessions() {
+    return this.db.prepare("SELECT run_id, world_json FROM world_sessions WHERE status='active'").all().map(r => ({ run_id: r.run_id, world: parse(r.world_json) }));
+  }
+
+  closeWorldSession(runId) {
+    if (!runId) return;
+    this.db.prepare("UPDATE world_sessions SET status='closed', updated_at=? WHERE run_id=?").run(now(), runId);
+  }
+
+  abandonOperatorRun(runId, reason = 'owner_authorized_stale_recovery') {
     const time = now();
     this.db.exec('BEGIN IMMEDIATE');
     try {
-      const prior = this.db.prepare('SELECT response FROM operator_events WHERE event_id=?').get(eventId);
+      const row = this.db.prepare('SELECT run_id, state FROM operator_runs WHERE run_id=?').get(runId);
+      if (!row) {
+        this.db.exec('COMMIT');
+        return { abandoned: false, run_id: runId, reason: 'not_found' };
+      }
+      if (row.state !== 'working') {
+        this.db.exec('COMMIT');
+        return { abandoned: false, run_id: runId, reason: 'not_working', state: row.state };
+      }
+      const auditEventId = `abandon-${runId}-${time}`;
+      const auditPayload = {
+        event_id: auditEventId,
+        status: 'abandoned',
+        run_id: runId,
+        previous_state: 'working',
+        state: 'abandoned',
+        reason,
+        abandoned_at: time,
+      };
+      this.db.prepare("UPDATE operator_runs SET state='abandoned', updated_at=? WHERE run_id=? AND state='working'").run(time, runId);
+      this.db.prepare('INSERT INTO operator_events(run_id,event_id,response,created_at) VALUES(?,?,?,?)').run(runId, auditEventId, json(auditPayload), time);
+      this.db.exec('COMMIT');
+      return { abandoned: true, run_id: runId, previous_state: 'working', state: 'abandoned', reason, abandoned_at: time, audit_event_id: auditEventId };
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  getOperatorEvent(runId, eventId) {
+    const row = this.db.prepare('SELECT response FROM operator_events WHERE run_id=? AND event_id=?').get(runId, eventId);
+    return row ? JSON.parse(row.response) : null;
+  }
+
+  recordOperatorEvent(eventId, response, runId = 'global') {
+    const time = now();
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const prior = this.db.prepare('SELECT response FROM operator_events WHERE run_id=? AND event_id=?').get(runId, eventId);
       if (prior) { this.db.exec('COMMIT'); return parse(prior.response); }
-      this.db.prepare('INSERT INTO operator_events(event_id,response,created_at) VALUES(?,?,?)').run(eventId,json(response),time);
+      this.db.prepare('INSERT INTO operator_events(run_id,event_id,response,created_at) VALUES(?,?,?,?)').run(runId, eventId, json(response), time);
       this.db.exec('COMMIT');
       return response;
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
@@ -408,6 +497,38 @@ export class SqliteStore {
     this.db.prepare('UPDATE runtime_forecasts SET actual_outcome=?,brier_score=?,scored_at=? WHERE forecast_id=?')
       .run(actualOutcome, brier, scoredAt, forecastId);
     return { ...row, actual_outcome: actualOutcome, brier_score: brier, scored_at: scoredAt };
+  }
+  emergencyStop(stopId = 'emergency') {
+    const time = now();
+    this.db.prepare('INSERT INTO operator_control(singleton,stopped,stop_id,updated_at,emergency_stopped) VALUES(1,1,?,?,1) ON CONFLICT(singleton) DO UPDATE SET stopped=1,stop_id=excluded.stop_id,updated_at=excluded.updated_at,emergency_stopped=1')
+      .run(stopId, time);
+    return { stopped: true, emergency_stopped: true };
+  }
+  emergencyStopped() {
+    return this.db.prepare('SELECT emergency_stopped FROM operator_control WHERE singleton=1').get()?.emergency_stopped === 1;
+  }
+  recordOptOut(prospectId, eventId, source, optedOutAt) {
+    this.db.prepare('INSERT OR REPLACE INTO prospect_opt_outs(prospect_id,event_id,source,opted_out_at) VALUES(?,?,?,?)')
+      .run(prospectId, eventId, source, optedOutAt);
+    return { prospect_id: prospectId, event_id: eventId, source, opted_out_at: optedOutAt };
+  }
+  isOptedOut(prospectId) {
+    if (!prospectId) return false;
+    return Boolean(this.db.prepare('SELECT 1 FROM prospect_opt_outs WHERE prospect_id=?').get(prospectId));
+  }
+  saveQuote(quote) {
+    this.db.prepare('INSERT INTO quote_history(quote_id,prospect_id,product_id,product_version,amount,currency,source,action_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+      .run(quote.quote_id, quote.prospect_id, quote.product_id, quote.product_version, quote.amount, quote.currency, quote.source, quote.action_id ?? null, quote.created_at);
+    return quote;
+  }
+  getQuotesForProspect(prospectId) {
+    return this.db.prepare('SELECT * FROM quote_history WHERE prospect_id=? ORDER BY created_at ASC').all(prospectId);
+  }
+  listProspectMemories(prospectId, scopes = []) {
+    const rows = this.db.prepare('SELECT memory_id,scope,data FROM memories WHERE access_suppressed=0 ORDER BY rowid ASC').all();
+    return rows
+      .map(r => ({ memory_id: r.memory_id, scope: r.scope, data: parse(r.data) }))
+      .filter(r => r.data?.prospect_id === prospectId && (scopes.length === 0 || scopes.includes(r.scope)));
   }
   listRuntimeTrace(runId) {
     return {

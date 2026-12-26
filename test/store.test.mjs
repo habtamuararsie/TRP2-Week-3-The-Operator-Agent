@@ -110,7 +110,7 @@ test('restart recovery exposes runs with no checkpoint and restores the latest c
     assert.equal(recovered.find(r => r.run_id === runIds.before).checkpoint, null);
     assert.deepEqual(recovered.find(r => r.run_id === runIds.after).checkpoint.state, { phase: 'durable' });
     assert.equal(recovered.find(r => r.run_id === runIds.after).checkpoint.token_usage, 'unknown');
-    assert.deepEqual(s.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(x => x.version), [1, 2, 3, 4]);
+    assert.deepEqual(s.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(x => x.version), [1, 2, 3, 4, 5, 6, 7]);
   } finally {
     s.close();
   }
