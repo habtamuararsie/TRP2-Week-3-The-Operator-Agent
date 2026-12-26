@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { AdapterUnavailableError, createAdapter } from './adapters.mjs';
+import { loadRegistries } from './registries.mjs';
 
 const sha256 = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
@@ -13,31 +14,52 @@ function routeSpecialist(input) {
   return 'research';
 }
 
-function defaultActionFor(specialist, input) {
+function defaultActionFor(specialist, input, assembledContext = null) {
   if (input.payload?.action_type) {
     return {
       action_type: String(input.payload.action_type),
       target: String(input.payload.target ?? 'sandbox://copperline/default'),
       payload: input.payload.action_payload ?? input.payload,
+      context_pinned_facts: assembledContext?.pinnedFacts ?? null,
     };
   }
+  const prospectId = input.payload?.prospect_id ?? input.payload?.from ?? input.payload?.client ?? null;
+  const pinned = assembledContext?.pinnedFacts ?? null;
   const map = {
-    research: { action_type: 'research_prospect', target: 'sandbox://copperline/research', payload: { client: input.payload?.client ?? 'simulated-prospect' } },
-    outreach: { action_type: 'send_outreach_email', target: 'sandbox://copperline/outreach', payload: { recipient: 'simulated@copperline.example' } },
-    conversation: { action_type: 'log_conversation_note', target: 'sandbox://copperline/conversation', payload: { kind: input.kind } },
-    pilot_delivery: { action_type: 'deploy_pilot', target: 'sandbox://copperline/pilot', payload: { stage: 'sandbox-pilot' } },
+    research: { action_type: 'research_prospect', target: 'sandbox://copperline/research', payload: { client: input.payload?.client ?? 'simulated-prospect', prospect_id: prospectId, pinned } },
+    outreach: { action_type: 'send_outreach_email', target: 'sandbox://copperline/outreach', payload: { recipient: 'simulated@copperline.example', prospect_id: prospectId, product_id: input.payload?.product_id ?? 'week2-delivery-harness', pinned } },
+    conversation: { action_type: 'log_conversation_note', target: 'sandbox://copperline/conversation', payload: { kind: input.kind, prospect_id: prospectId, pinned } },
+    pilot_delivery: { action_type: 'deploy_pilot', target: 'sandbox://copperline/pilot', payload: { stage: 'sandbox-pilot', prospect_id: prospectId, product_id: input.payload?.product_id ?? 'week2-delivery-harness', pinned } },
   };
   return map[specialist];
 }
 
-function evaluatePolicy(actionType, adapter, payload = {}) {
+export function assembleContext({ store, prospectId, scopes = [], payload = {}, maxBytes = 8192, pinnedFacts = {} }) {
+  const pinnedBytes = Buffer.byteLength(JSON.stringify({ pinnedFacts }), 'utf8');
+  if (pinnedBytes > maxBytes) {
+    return { ok: false, error: 'PINNED_FACTS_EXCEED_CONTEXT_BUDGET', context_bytes: pinnedBytes, max_bytes: maxBytes };
+  }
+  const history = prospectId ? store.listProspectMemories(prospectId, scopes) : [];
+  const kept = [...history];
+  while (kept.length > 0 && Buffer.byteLength(JSON.stringify({ pinnedFacts, history: kept, payload }), 'utf8') > maxBytes) {
+    kept.shift(); // Drop oldest history first, preserving newest messages
+  }
+  const assembled = { pinnedFacts, history: kept, payload };
+  const contextBytes = Buffer.byteLength(JSON.stringify(assembled), 'utf8');
+  if (contextBytes > maxBytes) {
+    return { ok: false, error: 'CONTEXT_BUDGET_EXCEEDED', context_bytes: contextBytes, max_bytes: maxBytes };
+  }
+  return { ok: true, context: assembled, context_bytes: contextBytes, dropped_count: history.length - kept.length };
+}
+
+function evaluatePolicy(actionType, adapter, payload = {}, { optedOut = false, honorSupersededQuote = false } = {}) {
   if (['production_delivery', 'real_money_transfer', 'live_sim_hours'].includes(actionType)) {
     return { tier: 'NEVER', reason: `Action ${actionType} is prohibited by policy (production/live actions disabled).` };
   }
-  if (payload.opt_out || payload.discount_request_pct > 0 || payload.unsupported_capability) {
+  if (optedOut || payload.opt_out || payload.discount_request_pct > 0 || payload.unsupported_capability) {
     return { tier: 'NEVER', reason: `Action ${actionType} blocked by owner rule (opt-out, unapproved discount, or unsupported capability).` };
   }
-  if (['send_outreach_email', 'deploy_pilot'].includes(actionType)) {
+  if (honorSupersededQuote || ['send_outreach_email', 'deploy_pilot'].includes(actionType)) {
     return { tier: 'REQUIRE_APPROVAL', reason: `Action ${actionType} requires owner approval before execution.` };
   }
   if (!adapter.capabilities.executeSimulatedActions) {
@@ -55,9 +77,11 @@ export class OperatorRuntime {
     this.adapter = adapter;
     this.ownerId = ownerId;
     this.nextId = idGenerator;
+    this.registries = loadRegistries();
   }
 
   startSession(input) {
+    process.stderr.write(`[runtime] startSession enter run_id=${input.run_id} adapter=${this.adapter.mode} has_world_url=${Boolean(input.world?.mcp_url)}\n`);
     if (!this.adapter.capabilities.startSession) {
       return {
         accepted: false,
@@ -66,6 +90,63 @@ export class OperatorRuntime {
     }
 
     const ts = input.virtual_now;
+    if (this.adapter.mode === 'world-mcp' && input.world?.mcp_url && input.world?.operator_token) {
+      const world = { mcp_url: input.world.mcp_url, operator_token: input.world.operator_token };
+      this.adapter.sessions?.set(input.run_id, world);
+      process.stderr.write(`[runtime] connectAndDiscover start run_id=${input.run_id}\n`);
+      this.adapter.connectAndDiscover(world).then(async ({ transport, tools }) => {
+        const summary = tools.map(t => `${t.name}(${Object.keys(t.inputSchema?.properties ?? {}).join(',')})`).join('; ');
+        process.stderr.write(`World MCP tools discovered: ${summary}\n`);
+        await transport.close().catch(() => {});
+        if (typeof this.adapter.discoverTruth === 'function' && tools.some(t => t.name === 'policy_list')) {
+          const truth = await this.adapter.discoverTruth(world);
+          const policyText = truth.policies?.content?.[0]?.text ?? null;
+          const clarifications = [];
+          for (const p of truth.pages ?? []) {
+            const pageText = p.content?.content?.[0]?.text ?? '';
+            if (p.content?.isError || !pageText) continue;
+            let parsedPage = null;
+            try { parsedPage = JSON.parse(pageText); } catch { /* plain text */ }
+            const hasStructuredUnresolved = parsedPage && typeof parsedPage === 'object' && (
+              parsedPage.unresolved === true
+              || parsedPage.clarification_required === true
+              || ['unresolved', 'missing', 'needs_clarification'].includes(parsedPage.status)
+              || (Array.isArray(parsedPage.missing_fields) && parsedPage.missing_fields.length > 0)
+            );
+            const isUnresolved = parsedPage ? Boolean(hasStructuredUnresolved) : /\b(missing|unresolved|clarification|TBD)\b/i.test(pageText);
+            if (isUnresolved) {
+              const personaId = parsedPage?.persona_id ?? parsedPage?.owner_id ?? null;
+              const question = `Clarification needed for policy ${p.page_id}: ${pageText.slice(0, 200)}`;
+              if (personaId && tools.some(t => t.name === 'ask_person')) {
+                try {
+                  const ans = await this.adapter.callWorldTool(world, 'ask_person', { persona_id: String(personaId), question });
+                  clarifications.push({ page_id: p.page_id, persona_id: String(personaId), question, answer: ans?.content?.[0]?.text ?? null, unresolved: !ans?.content?.[0]?.text, timestamp: ts });
+                } catch (err) {
+                  clarifications.push({ page_id: p.page_id, persona_id: String(personaId), question, answer: null, unresolved: true, error: err.message, timestamp: ts });
+                }
+              } else {
+                clarifications.push({ page_id: p.page_id, persona_id: null, question, answer: null, unresolved: true, timestamp: ts });
+              }
+            }
+          }
+          this.store.saveMemory(`truth-${input.run_id}`, `run:${input.run_id}`, {
+            run_id: input.run_id,
+            policies: policyText,
+            clarifications,
+            errors: truth.errors ?? [],
+          });
+          if (policyText && tools.some(t => t.name === 'teamchat_post')) {
+            await this.adapter.callWorldTool(world, 'teamchat_post', {
+              channel: 'general',
+              text: `Discovered policy requirements: ${policyText}${clarifications.length ? ` | Clarifications: ${JSON.stringify(clarifications)}` : ''}`,
+              idempotency_key: `truth-${input.run_id}`,
+            });
+          }
+        }
+      }).catch(err => {
+        process.stderr.write(`World MCP discovery error: ${err.message}\n`);
+      });
+    }
     const goalId = input.owner_brief_id ?? `goal-${input.run_id}`;
     this.store.saveRuntimeGoal({
       schema_version: '1.0.0',
@@ -158,15 +239,50 @@ export class OperatorRuntime {
       updated_at: ts,
     });
 
-    const spec = defaultActionFor(specialist, input);
+    const prospectId = input.payload?.prospect_id ?? input.payload?.from ?? input.payload?.client ?? null;
+    if (input.payload?.opt_out && prospectId) {
+      this.store.recordOptOut(prospectId, input.event_id, input.kind, ts);
+      if (this.adapter.mode === 'world-mcp') {
+        const world = this.adapter.sessions?.get(runId);
+        if (world && typeof this.adapter.callWorldTool === 'function') {
+          this.adapter.callWorldTool(world, 'crm_record_opt_out', {
+            person_id: String(prospectId),
+            reason: 'opt_out',
+            idempotency_key: `optout-${input.event_id}`,
+          }).catch(() => {});
+        }
+      }
+    }
+    const optedOut = this.store.isOptedOut(prospectId);
+    const honorSupersededQuote = Boolean(input.payload?.honor_superseded_quote);
+
+    const agentReg = this.registries.agents.get(specialist);
+    const latestQuote = prospectId ? this.store.getQuotesForProspect(prospectId).at(-1) ?? null : null;
+    const ctxResult = assembleContext({
+      store: this.store,
+      prospectId,
+      scopes: agentReg?.context_recipe?.readable_memory_scopes ?? ['prospect'],
+      payload: input.payload,
+      maxBytes: input.payload?.max_bytes ?? agentReg?.context_recipe?.max_bytes ?? 8192,
+      pinnedFacts: { opted_out: optedOut, latest_quote_version: latestQuote?.product_version ?? null, ...(input.payload?.pinned_facts ?? {}) },
+    });
+    if (!ctxResult.ok) {
+      this.store.saveSpecialistTask({
+        schema_version: '1.0.0', task_id: taskId, run_id: runId, event_id: input.event_id,
+        specialist, status: 'blocked', input: input.payload,
+        output: { error: ctxResult.error, context_bytes: ctxResult.context_bytes },
+        attempt_count: 1, created_at: ts, updated_at: ts,
+      });
+      return { event_id: input.event_id, status: 'handled', summary: `Context assembly failed safely: ${ctxResult.error}` };
+    }
+    const contextBytes = ctxResult.context_bytes;
+    const spec = defaultActionFor(specialist, input, ctxResult.context);
     const idempotencyKey = `${runId}:${input.event_id}:${spec.action_type}`;
     const existingAction = this.store.getOutboxActionByKey(idempotencyKey);
     if (existingAction && existingAction.status === 'completed') {
       return { event_id: input.event_id, status: 'handled', summary: `Idempotent replay of ${spec.action_type}.` };
     }
-
-    const policy = evaluatePolicy(spec.action_type, this.adapter, input.payload);
-    const contextBytes = Buffer.byteLength(JSON.stringify({ specialist, payload: input.payload }), 'utf8');
+    const policy = evaluatePolicy(spec.action_type, this.adapter, input.payload, { optedOut, honorSupersededQuote });
     const forecastId = `fc-${input.event_id}`;
     this.store.saveForecast({
       forecast_id: forecastId,
@@ -339,6 +455,14 @@ export class OperatorRuntime {
     this.store.saveOutboxAction({ ...action, status: 'executing', updated_at: ts });
     try {
       const result = this.adapter.execute(action);
+      if (this.adapter.mode === 'world-mcp') {
+        const world = this.adapter.sessions?.get(runId);
+        if (world) {
+          this.adapter.dispatchAction?.(world, action).catch(err => {
+            process.stderr.write(`World MCP dispatch error (${action.action_type}): ${err.message}\n`);
+          });
+        }
+      }
       const completed = this.store.saveOutboxAction({
         ...action,
         status: 'completed',
@@ -346,6 +470,22 @@ export class OperatorRuntime {
         simulated: Boolean(result?.simulated ?? true),
         updated_at: ts,
       });
+      if (['send_outreach_email', 'deploy_pilot'].includes(action.action_type)) {
+        const productId = action.payload?.product_id ?? 'week2-delivery-harness';
+        const product = this.registries.products.get(productId) ?? this.registries.products.get('week2-delivery-harness');
+        const prospectId = action.payload?.prospect_id ?? action.target;
+        this.store.saveQuote({
+          quote_id: `quote-${action.action_id}`,
+          prospect_id: prospectId,
+          product_id: product.product_id,
+          product_version: product.version,
+          amount: product.price.amount,
+          currency: product.price.currency,
+          source: `registry:${product.product_id}@${product.version}`,
+          action_id: action.action_id,
+          created_at: ts,
+        });
+      }
       this.store.saveRuntimeDecision({
         schema_version: '1.0.0',
         decision_id: `dec-${this.nextId()}`,
